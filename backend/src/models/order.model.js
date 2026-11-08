@@ -36,17 +36,27 @@ const orderSchema = new Schema(
     currency: { type: String, trim: true, uppercase: true, default: "VND" },
     status: {
       type: String,
-      enum: ["pending", "paid", "cancelled", "refunded"],
+      enum: ["pending", "paid", "cancelled"],
       default: "pending",
       index: true,
     },
     paidAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
+    // Khóa chống tạo trùng đơn khi client retry cùng một yêu cầu checkout.
+    idempotencyKey: { type: String, trim: true, maxlength: 120 },
   },
   { timestamps: true, versionKey: false }
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ idempotencyKey: 1 }, { unique: true, sparse: true });
+
+// Virtual one-to-many: Order không lưu mảng payment; Payment giữ order ObjectId.
+orderSchema.virtual("payments", {
+  ref: "Payment",
+  localField: "_id",
+  foreignField: "order",
+});
 
 const Order = mongoose.models.Order || mongoose.model("Order", orderSchema);
 

@@ -46,6 +46,10 @@ const courseSchema = new Schema(
 courseSchema.index({ title: "text", description: "text" });
 courseSchema.index({ category: 1, status: 1, createdAt: -1 });
 courseSchema.index({ instructor: 1, status: 1, updatedAt: -1 });
+// Indexes used by public Course Discovery filters and sorting.
+courseSchema.index({ status: 1, publishedAt: -1 });
+courseSchema.index({ status: 1, price: 1, publishedAt: -1 });
+courseSchema.index({ status: 1, title: 1 });
 
 const Course = mongoose.models.Course || mongoose.model("Course", courseSchema);
 

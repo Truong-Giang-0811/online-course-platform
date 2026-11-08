@@ -4,6 +4,7 @@ import { categoryApi } from "../api/services";
 import Alert from "../components/Alert";
 import Pagination from "../components/Pagination";
 import { useAuth } from "../context/auth-context";
+import "./AdminWorkspace.css";
 
 const EMPTY_FORM = { name: "", description: "" };
 
@@ -29,6 +30,8 @@ export default function CategoriesPage() {
 
   useEffect(() => {
     let ignore = false;
+    setLoading(true);
+    setError("");
     const params = { ...filters, limit: 10 };
     if (!params.keyword) delete params.keyword;
     if (params.isActive === "") delete params.isActive;
@@ -88,14 +91,19 @@ export default function CategoriesPage() {
   };
 
   return (
-    <div className="stack">
-      <div className="page-header">
-        <h1>Danh mục khóa học</h1>
-      </div>
+    <div className="stack admin-workspace admin-categories-page">
+      <section className="admin-page-heading">
+        <div>
+          <span className="admin-eyebrow">ADMINISTRATION · CATALOG</span>
+          <h1>Quản lý danh mục</h1>
+          <p>Tổ chức các chủ đề học tập và kiểm soát danh mục hiển thị trên Marketplace.</p>
+        </div>
+        <div className="admin-heading-mark">▧</div>
+      </section>
 
       {isAdmin && (
-        <form className="card form-inline-grid" onSubmit={handleSubmit} aria-label="Biểu mẫu danh mục">
-          <h2>{editingId ? "Sửa danh mục" : "Thêm danh mục"}</h2>
+        <form className="card form-inline-grid admin-form-card" onSubmit={handleSubmit} aria-label="Biểu mẫu danh mục">
+          <div className="admin-card-heading"><span className="admin-card-icon">＋</span><div><h2>{editingId ? "Cập nhật danh mục" : "Tạo danh mục mới"}</h2><p>Thông tin danh mục được sử dụng để phân loại khóa học.</p></div></div>
           <Alert>{formError}</Alert>
           <label>
             Tên danh mục
@@ -121,8 +129,8 @@ export default function CategoriesPage() {
         </form>
       )}
 
-      <form
-        className="filters"
+      <section className="admin-list-section"><div className="admin-list-heading"><div><h2>Danh sách danh mục</h2><p>Tra cứu, sắp xếp và quản lý trạng thái danh mục.</p></div></div><form
+        className="filters admin-filter-bar"
         onSubmit={(e) => {
           e.preventDefault();
           setFilters({ ...filters, keyword: keywordInput.trim(), page: 1 });
@@ -156,6 +164,7 @@ export default function CategoriesPage() {
         <button className="btn">Tìm</button>
       </form>
 
+      </section>
       <Alert type="success">{notice}</Alert>
       <Alert>{error}</Alert>
 
@@ -164,7 +173,7 @@ export default function CategoriesPage() {
       ) : categories.length === 0 ? (
         <p className="muted">Chưa có danh mục nào.</p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap admin-table-wrap">
         <table className="table">
           <thead>
             <tr>

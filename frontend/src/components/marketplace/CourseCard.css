@@ -1,0 +1,5 @@
+.market-course-actions{display:flex;gap:7px;margin-top:10px}
+.market-course-actions button{flex:1;min-width:0;padding:8px 7px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);font-size:9px;font-weight:750;cursor:pointer}
+.market-course-actions button:first-child{border-color:color-mix(in srgb,var(--primary) 35%,var(--border));color:var(--primary)}
+.market-course-actions button:disabled{opacity:.55;cursor:wait}
+.market-course-feedback{display:block;margin-top:7px;color:var(--muted-foreground);font-size:9px;line-height:1.5}

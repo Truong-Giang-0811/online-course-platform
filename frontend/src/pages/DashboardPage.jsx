@@ -5,6 +5,7 @@ import { categoryApi, courseApi, tagApi } from "../api/services";
 import { useAuth } from "../context/auth-context";
 import { COURSE_STATUS_LABELS, formatPrice } from "../utils/constants";
 import Alert from "../components/Alert";
+import "./AdminWorkspace.css";
 
 const getTotal = (response, rows = []) => response?.pagination?.total ?? response?.data?.length ?? rows.length;
 
@@ -61,7 +62,7 @@ export default function DashboardPage() {
   const greeting = user.role === "admin" ? "Quản trị hệ thống" : user.role === "instructor" ? "Không gian giảng viên" : "Không gian học tập";
 
   return (
-    <div className="dashboard-page">
+    <div className={`dashboard-page ${user.role === "admin" ? "admin-dashboard" : ""}`}>
       <section className="welcome-banner">
         <div><span className="eyebrow">ORBITLEARN WORKSPACE</span><h1>{greeting}, {user.fullName?.split(" ").slice(-1)[0]}!</h1><p>Quản lý hoạt động học tập và nội dung khóa học của bạn tại một nơi.</p></div>
         <div className="welcome-art" aria-hidden="true"><span className="art-orbit orbit-one"/><span className="art-orbit orbit-two"/><span className="art-core">O</span></div>
@@ -81,7 +82,7 @@ export default function DashboardPage() {
       </section>
 
       <section className="quick-links"><div><span className="eyebrow">SHORTCUTS</span><h2>Truy cập nhanh</h2></div><div className="quick-link-grid">
-        {(user.role === "admin" ? [{to:"/courses",title:"Quản lý khóa học",desc:"Theo dõi và quản trị nội dung",icon:"▤"},{to:"/categories",title:"Danh mục",desc:"Tổ chức chủ đề khóa học",icon:"▧"},{to:"/tags",title:"Thẻ khóa học",desc:"Quản lý tag và phân loại",icon:"◇"}] : user.role === "instructor" ? [{to:"/my-courses",title:"Khóa học của tôi",desc:"Quản lý nội dung giảng dạy",icon:"▤"},{to:"/courses/new",title:"Tạo khóa học",desc:"Xây dựng khóa học mới",icon:"＋"},{to:"/profile",title:"Hồ sơ cá nhân",desc:"Thông tin tài khoản",icon:"◉"}] : [{to:"/courses",title:"Khám phá khóa học",desc:"Tìm nội dung muốn học",icon:"▤"},{to:"/categories",title:"Danh mục",desc:"Khám phá theo chủ đề",icon:"▧"},{to:"/profile",title:"Tài khoản",desc:"Thông tin cá nhân",icon:"◉"}]).map((item) => <Link to={item.to} className="quick-link-card" key={item.to}><span className="quick-icon">{item.icon}</span><span><strong>{item.title}</strong><small>{item.desc}</small></span><b>↗</b></Link>)}
+        {(user.role === "admin" ? [{to:"/manage-courses",title:"Quản lý khóa học",desc:"Theo dõi và quản trị nội dung",icon:"▤"},{to:"/categories",title:"Danh mục",desc:"Tổ chức chủ đề khóa học",icon:"▧"},{to:"/tags",title:"Thẻ khóa học",desc:"Quản lý tag và phân loại",icon:"◇"}] : user.role === "instructor" ? [{to:"/my-courses",title:"Khóa học của tôi",desc:"Quản lý nội dung giảng dạy",icon:"▤"},{to:"/courses/new",title:"Tạo khóa học",desc:"Xây dựng khóa học mới",icon:"＋"},{to:"/profile",title:"Hồ sơ cá nhân",desc:"Thông tin tài khoản",icon:"◉"}] : [{to:"/courses",title:"Khám phá khóa học",desc:"Tìm nội dung muốn học",icon:"▤"},{to:"/categories",title:"Danh mục",desc:"Khám phá theo chủ đề",icon:"▧"},{to:"/profile",title:"Tài khoản",desc:"Thông tin cá nhân",icon:"◉"}]).map((item) => <Link to={item.to} className="quick-link-card" key={item.to}><span className="quick-icon">{item.icon}</span><span><strong>{item.title}</strong><small>{item.desc}</small></span><b>↗</b></Link>)}
       </div></section>
     </div>
   );

@@ -77,3 +77,58 @@ export const lessonApi = {
   reorder: (courseId, sectionId, lessonIds) =>
     body(api.put(`${lessonsPath(courseId, sectionId)}/reorder`, { lessonIds })),
 };
+
+
+export const discoveryApi = {
+  filters: () => body(api.get("/discovery/filters")),
+  list: (params) => body(api.get("/discovery/courses", { params })),
+  get: (id) => body(api.get(`/discovery/courses/${id}`)),
+};
+
+export const instructorApi = {
+  list: (params) => body(api.get("/instructors", { params })),
+  stats: () => body(api.get("/instructors/stats")),
+  get: (id) => body(api.get(`/instructors/${id}`)),
+  update: (id, payload) => body(api.put(`/instructors/${id}`, payload)),
+  setApplicationStatus: (id, applicationStatus, applicationNote = "") =>
+    body(api.patch(`/instructors/${id}/application-status`, { applicationStatus, applicationNote })),
+  setAccountStatus: (id, status) =>
+    body(api.patch(`/instructors/${id}/account-status`, { status })),
+};
+
+
+export const enrollmentApi = {
+  enrollFree: (courseId) => body(api.post(`/enrollments/${courseId}`)),
+  check: (courseId) => body(api.get(`/enrollments/check/${courseId}`)),
+  mine: (params) => body(api.get("/enrollments/me", { params })),
+  get: (id) => body(api.get(`/enrollments/${id}`)),
+  list: (params) => body(api.get("/enrollments", { params })),
+  stats: () => body(api.get("/enrollments/stats")),
+  setStatus: (id, status) => body(api.patch(`/enrollments/${id}/status`, { status })),
+};
+
+
+export const cartApi = {
+  get: () => body(api.get("/cart")),
+  add: (courseId) => body(api.post(`/cart/items/${courseId}`)),
+  remove: (courseId) => body(api.delete(`/cart/items/${courseId}`)),
+  clear: () => body(api.delete("/cart")),
+};
+
+export const wishlistApi = {
+  get: () => body(api.get("/wishlist")),
+  add: (courseId) => body(api.post(`/wishlist/${courseId}`)),
+  remove: (courseId) => body(api.delete(`/wishlist/${courseId}`)),
+};
+
+
+export const orderApi = {
+  createFromCart: (idempotencyKey) => body(api.post("/orders", {}, { headers: { "Idempotency-Key": idempotencyKey } })),
+  mine: (params) => body(api.get("/orders/me", { params })),
+  getMine: (id) => body(api.get(`/orders/me/${id}`)),
+  cancelMine: (id) => body(api.patch(`/orders/me/${id}/cancel`)),
+  list: (params) => body(api.get("/orders", { params })),
+  get: (id) => body(api.get(`/orders/${id}`)),
+  stats: () => body(api.get("/orders/stats")),
+  cancel: (id) => body(api.patch(`/orders/${id}/cancel`)),
+};

@@ -1,11 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "../api/client";
-import { courseApi } from "../api/services";
+import { cartApi, courseApi, discoveryApi, enrollmentApi, wishlistApi } from "../api/services";
 import Alert from "../components/Alert";
 import Curriculum from "../components/Curriculum";
 import { useAuth } from "../context/auth-context";
 import { COURSE_STATUS_LABELS, formatPrice } from "../utils/constants";
+import "./CourseDetailPage.css";
+
+const getInitial = (value = "") => value.trim().charAt(0).toUpperCase() || "G";
 
 export default function CourseDetailPage() {
   const { id } = useParams();
@@ -15,106 +18,224 @@ export default function CourseDetailPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
-
-  // Tăng reloadKey để tải lại khóa học sau khi xuất bản/gỡ xuất bản.
   const [reloadKey, setReloadKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [enrollmentInfo, setEnrollmentInfo] = useState(null);
 
   useEffect(() => {
     let ignore = false;
-    courseApi
-      .get(id)
+    setLoading(true);
+    setError("");
+    (user ? courseApi.get(id) : discoveryApi.get(id))
       .then((res) => !ignore && setCourse(res.data))
-      .catch((err) => !ignore && setError(getErrorMessage(err)))
+      .catch((err) => !ignore && setError(getErrorMessage(err, "Không thể tải thông tin khóa học.")))
       .finally(() => !ignore && setLoading(false));
-    return () => {
-      ignore = true;
-    };
-  }, [id, reloadKey]);
+    return () => { ignore = true; };
+  }, [id, reloadKey, user]);
 
-  if (loading) return <p className="muted">Đang tải...</p>;
-  if (!course) return <Alert>{error || "Không tìm thấy khóa học."}</Alert>;
+  useEffect(() => {
+    let ignore = false;
+    if (user?.role !== "student") { setEnrollmentInfo(null); return () => { ignore = true; }; }
+    enrollmentApi.check(id)
+      .then((res) => !ignore && setEnrollmentInfo(res.data || null))
+      .catch(() => !ignore && setEnrollmentInfo(null));
+    return () => { ignore = true; };
+  }, [id, user?.role]);
 
-  const isAdmin = user.role === "admin";
-  const isOwner = user.role === "instructor" && course.instructor?._id === user.id;
-  const canManage = isAdmin || isOwner;
-  // Giống backend: giảng viên chỉ sửa khi khóa học ở trạng thái draft/rejected.
-  const editable = isAdmin || ["draft", "rejected"].includes(course.status);
+  const isAdmin = user?.role === "admin";
+  const isOwner = user?.role === "instructor" &&
+    (course?.instructor?._id === user?.id || course?.instructor?._id === user?._id);
+  const canManage = Boolean(isAdmin || isOwner);
+  const editable = Boolean(isAdmin || ["draft", "rejected"].includes(course?.status));
+  const tagNames = useMemo(() => (course?.tags || []).map((tag) => tag?.name).filter(Boolean), [course]);
 
   const run = async (action) => {
     setError("");
     setNotice("");
+    setBusy(true);
     try {
-      const res = await action();
-      setNotice(res.message);
+      const result = await action();
+      setNotice(result?.message || "Cập nhật trạng thái khóa học thành công.");
       setReloadKey((key) => key + 1);
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
     }
+  };
+
+  const handleEnrollmentAction = async () => {
+    if (!user) { navigate("/login", { state: { from: `/courses/${id}` } }); return; }
+    if (course.price > 0) {
+      setError("Khóa học có phí cần được thêm vào giỏ hàng trước khi tạo đơn và thanh toán ở Phase 10–11.");
+      return;
+    }
+    if (enrollmentInfo?.canAccess) { navigate(`/learn/${course._id}`); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await enrollmentApi.enrollFree(course._id);
+      setEnrollmentInfo({ enrolled: true, canAccess: true, status: "active", enrollmentId: result.data?._id });
+      setNotice(result.message || "Đăng ký khóa học thành công.");
+    } catch (err) { setError(getErrorMessage(err)); }
+    finally { setBusy(false); }
+  };
+
+  const handleShoppingAction = async (action, successMessage) => {
+    if (!user) { navigate("/login", { state: { from: `/courses/${id}` } }); return; }
+    if (user.role !== "student") return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await action();
+      setNotice(result?.message || successMessage);
+    } catch (err) { setError(getErrorMessage(err)); }
+    finally { setBusy(false); }
   };
 
   const handleDelete = async () => {
     if (!window.confirm(`Xóa khóa học "${course.title}"? Toàn bộ chương và bài học sẽ bị xóa.`)) return;
+    setBusy(true);
     try {
       await courseApi.remove(course._id);
-      navigate(user.role === "instructor" ? "/my-courses" : "/courses");
+      navigate(user?.role === "instructor" ? "/my-courses" : "/courses");
     } catch (err) {
       setError(getErrorMessage(err));
+      setBusy(false);
     }
   };
 
+  if (loading) {
+    return (
+      <div className="course-detail-loading" aria-label="Đang tải khóa học">
+        <div className="course-detail-skeleton course-detail-skeleton-hero" />
+        <div className="course-detail-skeleton course-detail-skeleton-panel" />
+      </div>
+    );
+  }
+
+  if (!course) {
+    return (
+      <div className="course-detail-error">
+        <Alert>{error || "Không tìm thấy khóa học."}</Alert>
+        <Link className="btn" to="/courses">← Quay lại danh sách khóa học</Link>
+      </div>
+    );
+  }
+
+  const instructorName = course.instructor?.fullName || "Giảng viên OrbitLearn";
+  const categoryName = course.category?.name || "Chưa phân loại";
+  const statusLabel = COURSE_STATUS_LABELS[course.status] || course.status;
+
   return (
-    <div className="stack">
-      <div className="card course-hero">
-        {course.coverImageUrl && <img className="hero-img" src={course.coverImageUrl} alt="" />}
-        <div className="stack">
-          <div className="row-between">
-            <span className="muted">{course.category?.name}</span>
-            {canManage && <span className={`badge status-${course.status}`}>{COURSE_STATUS_LABELS[course.status]}</span>}
+    <div className="course-detail-page">
+      <div className="course-detail-breadcrumb">
+        <Link to="/courses">Khóa học</Link><span>/</span><span>{categoryName}</span><span>/</span><strong>Chi tiết</strong>
+      </div>
+
+      <section className="course-detail-hero">
+        <div className="course-detail-hero-copy">
+          <div className="course-detail-topline">
+            <span className="course-detail-category">{categoryName}</span>
+            {canManage && <span className={`course-detail-status status-${course.status}`}>{statusLabel}</span>}
           </div>
           <h1>{course.title}</h1>
-          <p className="muted">Giảng viên: {course.instructor?.fullName}</p>
-          {course.tags?.length > 0 && (
-            <div className="tags">
-              {course.tags.map((t) => (
-                <span key={t._id} className="badge">
-                  #{t.name}
-                </span>
-              ))}
+          <p className="course-detail-summary">{course.description || "Khóa học chưa có phần mô tả."}</p>
+          <div className="course-detail-instructor">
+            <span className="course-instructor-avatar">{getInitial(instructorName)}</span>
+            <span><small>Được xây dựng bởi</small><strong>{instructorName}</strong></span>
+          </div>
+          {tagNames.length > 0 && (
+            <div className="course-detail-tags">
+              {tagNames.map((tag) => <span key={tag}>#{tag}</span>)}
             </div>
           )}
-          <p className="price">{formatPrice(course.price)}</p>
-          <p className="pre-line">{course.description}</p>
-
           {canManage && (
-            <div className="actions">
-              {editable && (
-                <Link className="btn" to={`/courses/${course._id}/edit`}>
-                  Chỉnh sửa
-                </Link>
-              )}
-              {course.status === "published" ? (
-                <button className="btn" onClick={() => run(() => courseApi.unpublish(course._id))}>
-                  Gỡ xuất bản
-                </button>
+            <div className="course-detail-management-actions">
+              {editable && <Link className="btn btn-primary" to={`/courses/${course._id}/edit`}>Chỉnh sửa khóa học</Link>}
+              {course.status === "published"
+                ? <button className="btn" disabled={busy} onClick={() => run(() => courseApi.unpublish(course._id))}>Gỡ xuất bản</button>
+                : <button className="btn btn-primary" disabled={busy} onClick={() => run(() => courseApi.publish(course._id))}>Xuất bản khóa học</button>}
+              {(isAdmin || course.status === "draft") && <button className="btn btn-danger" disabled={busy} onClick={handleDelete}>Xóa</button>}
+            </div>
+          )}
+          {!canManage && user?.role !== "instructor" && (
+            <div className="course-detail-enrollment-actions">
+              {enrollmentInfo?.canAccess ? (
+                <button className="btn btn-primary" onClick={() => navigate(`/learn/${course._id}`)}>Vào học ngay</button>
+              ) : enrollmentInfo?.status === "revoked" || enrollmentInfo?.status === "refunded" ? (
+                <p className="course-detail-access-message">Quyền học của bạn hiện không còn hiệu lực. Vui lòng liên hệ quản trị viên.</p>
+              ) : course.price === 0 ? (
+                <button className="btn btn-primary" disabled={busy} onClick={handleEnrollmentAction}>{busy ? "Đang đăng ký..." : user ? "Đăng ký học miễn phí" : "Đăng nhập để đăng ký miễn phí"}</button>
               ) : (
-                <button className="btn btn-primary" onClick={() => run(() => courseApi.publish(course._id))}>
-                  Xuất bản
-                </button>
+                <button className="btn btn-primary" disabled={busy} onClick={() => handleShoppingAction(() => cartApi.add(course._id), "Đã thêm khóa học vào giỏ hàng.")}>Thêm vào giỏ hàng</button>
               )}
-              {(isAdmin || course.status === "draft") && (
-                <button className="btn btn-danger" onClick={handleDelete}>
-                  Xóa khóa học
-                </button>
-              )}
+              {course.price > 0 && <button className="btn" disabled={busy} onClick={() => handleShoppingAction(() => wishlistApi.add(course._id), "Đã thêm khóa học vào danh sách yêu thích.")}>♡ Yêu thích</button>}
+              {course.price === 0 && <button className="btn" disabled={busy} onClick={() => handleShoppingAction(() => wishlistApi.add(course._id), "Đã thêm khóa học vào danh sách yêu thích.")}>♡ Yêu thích</button>}
             </div>
           )}
         </div>
-      </div>
+        <div className="course-detail-cover-wrap">
+          {course.coverImageUrl
+            ? <img className="course-detail-cover" src={course.coverImageUrl} alt={`Ảnh bìa ${course.title}`} />
+            : <div className="course-detail-cover-placeholder"><span>O</span><small>ORBITLEARN COURSE</small></div>}
+          <div className="course-detail-price-card">
+            <small>HỌC PHÍ</small>
+            <strong>{formatPrice(course.price)}</strong>
+            <span>Giá niêm yết của khóa học</span>
+          </div>
+        </div>
+      </section>
 
       <Alert type="success">{notice}</Alert>
       <Alert>{error}</Alert>
 
-      {canManage && <Curriculum courseId={course._id} editable={editable} />}
+      <div className="course-detail-content-grid">
+        <main className="course-detail-main">
+          <section className="course-detail-panel">
+            <div className="course-detail-section-heading">
+              <span className="course-detail-kicker">OVERVIEW</span>
+              <h2>Giới thiệu khóa học</h2>
+            </div>
+            <div className="course-detail-description">
+              {course.description
+                ? course.description.split(/\r?\n/).map((line, index) => line ? <p key={index}>{line}</p> : <div key={index} className="course-detail-paragraph-gap" />)
+                : <p className="course-detail-muted">Giảng viên chưa bổ sung mô tả cho khóa học này.</p>}
+            </div>
+          </section>
+
+          {canManage ? (
+            <section className="course-detail-curriculum">
+              <div className="course-detail-section-heading">
+                <span className="course-detail-kicker">COURSE BUILDER</span>
+                <h2>Nội dung khóa học</h2>
+                <p>Quản lý chương, bài học và tài liệu trong khóa học.</p>
+              </div>
+              <Curriculum courseId={course._id} editable={editable} />
+            </section>
+          ) : (
+            <section className="course-detail-panel course-detail-curriculum-notice">
+              <div className="course-detail-notice-icon">▤</div>
+              <div>
+                <h2>Nội dung chương trình học</h2>
+                <p>{enrollmentInfo?.canAccess ? "Bạn đã có quyền học khóa học này. Mở khu vực học tập để xem chương, bài học và tài liệu." : "Đăng ký khóa học miễn phí để mở quyền truy cập chương trình học. Với khóa học có phí, bạn có thể lưu vào giỏ hàng hoặc danh sách yêu thích. Tạo đơn hàng và thanh toán sẽ được triển khai ở Phase 10–11."}</p>
+                {enrollmentInfo?.canAccess && <button className="btn btn-primary" onClick={() => navigate(`/learn/${course._id}`)}>Mở nội dung học tập</button>}
+              </div>
+            </section>
+          )}
+        </main>
+
+        <aside className="course-detail-aside">
+          <section className="course-detail-panel course-detail-facts">
+            <span className="course-detail-kicker">COURSE INFORMATION</span>
+            <h2>Thông tin khóa học</h2>
+            <div className="course-detail-fact"><span className="fact-icon">◈</span><span><small>Danh mục</small><strong>{categoryName}</strong></span></div>
+            <div className="course-detail-fact"><span className="fact-icon">◎</span><span><small>Giảng viên</small><strong>{instructorName}</strong></span></div>
+            <div className="course-detail-fact"><span className="fact-icon">₫</span><span><small>Học phí</small><strong>{formatPrice(course.price)}</strong></span></div>
+            {canManage && <div className="course-detail-fact"><span className="fact-icon">◷</span><span><small>Trạng thái</small><strong>{statusLabel}</strong></span></div>}
+            {tagNames.length > 0 && <div className="course-detail-aside-tags"><small>THẺ KHÓA HỌC</small><div>{tagNames.map((tag) => <span key={tag}>#{tag}</span>)}</div></div>}
+          </section>
+          <div className="course-detail-back-link"><Link to="/courses">← Khám phá khóa học khác</Link></div>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -6,6 +6,11 @@ import courseRoutes from "./routes/course.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import uploadRoutes from "./routes/upload.routes.js";
 import tagRoutes from "./routes/tag.routes.js";
+import instructorRoutes from "./routes/instructor.routes.js";
+import discoveryRoutes from "./routes/discovery.routes.js";
+import enrollmentRoutes from "./routes/enrollment.routes.js";
+import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
+import orderRoutes from "./routes/order.routes.js";
 
 
 
@@ -29,6 +34,11 @@ app.use("/api/courses", courseRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/uploads", uploadRoutes);
 app.use("/api/tags", tagRoutes);
+app.use("/api/instructors", instructorRoutes);
+app.use("/api/discovery", discoveryRoutes);
+app.use("/api/enrollments", enrollmentRoutes);
+app.use("/api", cartWishlistRoutes);
+app.use("/api/orders", orderRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

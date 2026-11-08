@@ -3,6 +3,7 @@ import { getErrorMessage } from "../api/client";
 import { tagApi } from "../api/services";
 import Alert from "../components/Alert";
 import Pagination from "../components/Pagination";
+import "./AdminWorkspace.css";
 
 const EMPTY_FORM = { name: "" };
 
@@ -29,6 +30,7 @@ export default function TagsPage() {
   useEffect(() => {
     let ignore = false;
     setLoading(true);
+    setError("");
     const params = { ...filters, limit: 10 };
     if (!params.keyword) delete params.keyword;
     if (params.isActive === "") delete params.isActive;
@@ -99,16 +101,18 @@ export default function TagsPage() {
   };
 
   return (
-    <div className="stack">
-      <div className="page-header">
+    <div className="stack admin-workspace admin-tags-page">
+      <section className="admin-page-heading">
         <div>
+          <span className="admin-eyebrow">ADMINISTRATION · DISCOVERY</span>
           <h1>Quản lý Tag</h1>
-          <p className="muted">Quản lý thẻ chủ đề dùng để phân loại và tìm kiếm khóa học.</p>
+          <p>Quản lý từ khóa chủ đề giúp học viên khám phá và tìm kiếm khóa học.</p>
         </div>
-      </div>
+        <div className="admin-heading-mark">◇</div>
+      </section>
 
-      <form className="card form-inline-grid" onSubmit={handleSubmit} aria-label="Biểu mẫu Tag">
-        <h2>{editingId ? "Cập nhật Tag" : "Thêm Tag mới"}</h2>
+      <form className="card form-inline-grid admin-form-card" onSubmit={handleSubmit} aria-label="Biểu mẫu Tag">
+        <div className="admin-card-heading"><span className="admin-card-icon">＋</span><div><h2>{editingId ? "Cập nhật Tag" : "Tạo Tag mới"}</h2><p>Tag giúp mô tả chủ đề và tăng khả năng tìm kiếm khóa học.</p></div></div>
         <Alert>{formError}</Alert>
         <label>
           Tên Tag
@@ -131,8 +135,10 @@ export default function TagsPage() {
         </div>
       </form>
 
+      <section className="admin-list-section">
+      <div className="admin-list-heading"><div><h2>Danh sách Tag</h2><p>Tìm kiếm, lọc trạng thái và quản lý các thẻ chủ đề.</p></div></div>
       <form
-        className="filters"
+        className="filters admin-filter-bar"
         onSubmit={(event) => {
           event.preventDefault();
           setFilters({ ...filters, keyword: keywordInput.trim(), page: 1 });
@@ -168,6 +174,7 @@ export default function TagsPage() {
         <button className="btn">Tìm</button>
       </form>
 
+      </section>
       <Alert type="success">{notice}</Alert>
       <Alert>{error}</Alert>
 
@@ -176,7 +183,7 @@ export default function TagsPage() {
       ) : tags.length === 0 ? (
         <p className="muted">Chưa có Tag nào.</p>
       ) : (
-        <div className="table-wrap">
+        <div className="table-wrap admin-table-wrap">
           <table className="table">
             <thead>
               <tr>

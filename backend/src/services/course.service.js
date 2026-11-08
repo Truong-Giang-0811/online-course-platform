@@ -303,9 +303,19 @@ export const getCourseById = async (courseId, user) => {
     user.role === "instructor" &&
     course.instructor._id.toString() === user.id;
 
-  // Student chỉ được xem khóa học đã xuất bản.
-  // Instructor được xem khóa học của mình hoặc khóa học đã xuất bản.
-  if (!isAdmin && !isOwner && course.status !== "published") {
+  // Student xem được khóa học công khai hoặc khóa học đã đăng ký active.
+  // Điều này giữ quyền học cho học viên nếu giảng viên gỡ xuất bản sau khi bán.
+  if (user.role === "student" && course.status !== "published") {
+    const activeEnrollment = await Enrollment.exists({
+      student: user.id,
+      course: course._id,
+      status: "active",
+    });
+    if (!activeEnrollment) throw createError("Không tìm thấy khóa học.", 404);
+  }
+
+  // Instructor được xem khóa học của mình; Admin được xem mọi khóa học.
+  if (!isAdmin && !isOwner && user.role !== "student" && course.status !== "published") {
     throw createError("Không tìm thấy khóa học.", 404);
   }
 
