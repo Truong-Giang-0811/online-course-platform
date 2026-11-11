@@ -122,6 +122,10 @@ export const wishlistApi = {
 };
 
 
+export const paymentApi = {
+  createCheckout: (orderId) => body(api.post(`/payments/orders/${orderId}/checkout`)),
+};
+
 export const orderApi = {
   createFromCart: (idempotencyKey) => body(api.post("/orders", {}, { headers: { "Idempotency-Key": idempotencyKey } })),
   mine: (params) => body(api.get("/orders/me", { params })),

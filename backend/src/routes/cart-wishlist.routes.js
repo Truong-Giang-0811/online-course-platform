@@ -13,16 +13,17 @@ import {
 
 const router = Router();
 
-// Cart và Wishlist là không gian cá nhân của học viên.
-router.use(authenticate, authorize("student"));
+// Chỉ bảo vệ các endpoint Cart/Wishlist, không áp dụng middleware
+// cho mọi request khác được mount dưới prefix /api trong server.js.
+const studentOnly = [authenticate, authorize("student")];
 
-router.get("/cart", getCart);
-router.post("/cart/items/:courseId", addToCart);
-router.delete("/cart/items/:courseId", removeFromCart);
-router.delete("/cart", clearCart);
+router.get("/cart", ...studentOnly, getCart);
+router.post("/cart/items/:courseId", ...studentOnly, addToCart);
+router.delete("/cart/items/:courseId", ...studentOnly, removeFromCart);
+router.delete("/cart", ...studentOnly, clearCart);
 
-router.get("/wishlist", getWishlist);
-router.post("/wishlist/:courseId", addToWishlist);
-router.delete("/wishlist/:courseId", removeFromWishlist);
+router.get("/wishlist", ...studentOnly, getWishlist);
+router.post("/wishlist/:courseId", ...studentOnly, addToWishlist);
+router.delete("/wishlist/:courseId", ...studentOnly, removeFromWishlist);
 
 export default router;

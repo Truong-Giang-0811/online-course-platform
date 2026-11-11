@@ -13,6 +13,7 @@ export default function CoursesPage({ mine = false }) {
   const role = user?.role || "student";
   const canFilterStatus = role === "instructor" || role === "admin";
   const canCreate = role === "instructor" || role === "admin";
+  const canEditCourses = mine || role === "admin";
   const [filters, setFilters] = useState({ keyword: "", category: "", status: "", page: 1 });
   const [keywordInput, setKeywordInput] = useState("");
   const [categories, setCategories] = useState([]);
@@ -115,7 +116,16 @@ export default function CoursesPage({ mine = false }) {
                 <p>{course.description || "Chưa có mô tả khóa học."}</p>
                 <div className="workspace-course-card-footer">
                   <strong>{formatPrice(course.price)}</strong>
-                  <Link to={`/courses/${course._id}`}>{mine ? "Quản lý khóa học →" : "Xem chi tiết →"}</Link>
+                  <div className="workspace-course-card-actions">
+                    <Link className="workspace-course-detail-link" to={`/courses/${course._id}`}>
+                      {mine ? "Quản lý" : "Xem chi tiết"}
+                    </Link>
+                    {canEditCourses && (
+                      <Link className="workspace-course-edit-link" to={`/courses/${course._id}/edit`}>
+                        ✎ Chỉnh sửa
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
             </article>

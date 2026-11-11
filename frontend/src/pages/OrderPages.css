@@ -45,3 +45,15 @@
 .shopping-empty.compact { padding:25px; }
 @media(max-width:850px) { .order-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:620px) { .orders-heading,.orders-toolbar { align-items:flex-start; flex-direction:column; } .orders-filters { width:100%; flex-wrap:wrap; } .orders-filters form { flex:1; min-width:190px; } .orders-filters input { width:100%; min-width:0; } .order-detail-card { padding:16px; } .order-course-thumb { width:52px; flex-basis:52px; } }
+
+
+.order-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.order-detail-actions .btn {
+  min-width: 180px;
+}

@@ -11,6 +11,7 @@ import discoveryRoutes from "./routes/discovery.routes.js";
 import enrollmentRoutes from "./routes/enrollment.routes.js";
 import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
 import orderRoutes from "./routes/order.routes.js";
+import paymentRoutes from "./routes/payment.routes.js";
 
 
 
@@ -39,6 +40,7 @@ app.use("/api/discovery", discoveryRoutes);
 app.use("/api/enrollments", enrollmentRoutes);
 app.use("/api", cartWishlistRoutes);
 app.use("/api/orders", orderRoutes);
+app.use("/api/payments", paymentRoutes);
 
 app.use((req, res) => {
   res.status(404).json({

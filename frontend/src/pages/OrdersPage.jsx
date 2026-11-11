@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { getErrorMessage } from "../api/client";
-import { orderApi } from "../api/services";
+import { orderApi, paymentApi } from "../api/services";
 import Alert from "../components/Alert";
 import Pagination from "../components/Pagination";
 import { formatPrice } from "../utils/constants";
@@ -26,8 +26,9 @@ export default function OrdersPage() {
   const [status, setStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [paymentBusy, setPaymentBusy] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState(location.state?.created ? "Đơn hàng đã được tạo. Bạn có thể thanh toán khi Phase 11 được tích hợp." : "");
+  const [notice, setNotice] = useState(location.state?.created ? "Đơn hàng đã được tạo. Bạn có thể tiến hành thanh toán qua PayOS." : "");
 
   const loadList = useCallback(async () => {
     setLoading(true); setError("");
@@ -46,6 +47,39 @@ export default function OrdersPage() {
   }, [id]);
 
   useEffect(() => { if (id) loadDetail(); else loadList(); }, [id, loadDetail, loadList]);
+
+  const payNow = async () => {
+    if (!order?._id || paymentBusy) return;
+    setPaymentBusy(true);
+    setError("");
+    setNotice("");
+
+    try {
+      const result = await paymentApi.createCheckout(order._id);
+      const checkoutUrl = result?.data?.checkoutUrl;
+
+      if (!checkoutUrl) {
+        throw new Error("Backend không trả về đường dẫn thanh toán PayOS.");
+      }
+
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(checkoutUrl);
+      } catch {
+        throw new Error("Đường dẫn thanh toán PayOS không hợp lệ.");
+      }
+
+      // Chỉ điều hướng tới HTTPS URL thuộc tên miền PayOS.
+      if (parsedUrl.protocol !== "https:" || !(parsedUrl.hostname === "payos.vn" || parsedUrl.hostname.endsWith(".payos.vn"))) {
+        throw new Error("Đường dẫn thanh toán không thuộc PayOS hoặc không an toàn.");
+      }
+
+      window.location.assign(parsedUrl.toString());
+    } catch (err) {
+      setError(getErrorMessage(err, "Không thể chuyển đến trang thanh toán PayOS."));
+      setPaymentBusy(false);
+    }
+  };
 
   const cancel = async () => {
     if (!order || !window.confirm("Bạn chắc chắn muốn hủy đơn hàng này?")) return;
@@ -68,8 +102,13 @@ export default function OrdersPage() {
             <strong>{formatPrice(item.price)}</strong>
           </article>)}</div>
           <div className="order-total"><span>Tổng cộng</span><strong>{formatPrice(order.totalAmount)}</strong></div>
-          <div className="order-detail-note">{order.status === "pending" ? "Đơn hàng đang chờ thanh toán. Phương thức thanh toán trực tuyến sẽ được bổ sung ở Phase 11." : order.status === "paid" ? "Thanh toán đã được xác nhận. Quyền truy cập khóa học được cấp theo trạng thái đăng ký." : order.status === "refunded" ? "Đơn hàng đã được hoàn tiền." : "Đơn hàng này đã bị hủy."}</div>
-          {order.status === "pending" && <button className="btn btn-danger" disabled={busy} onClick={cancel}>{busy ? "Đang xử lý..." : "Hủy đơn hàng"}</button>}
+          <div className="order-detail-note">{order.status === "pending" ? "Đơn hàng đang chờ thanh toán. Bạn có thể thanh toán an toàn qua PayOS." : order.status === "paid" ? "Thanh toán đã được xác nhận. Quyền truy cập khóa học được cấp theo trạng thái đăng ký." : order.status === "refunded" ? "Đơn hàng đã được hoàn tiền." : "Đơn hàng này đã bị hủy."}</div>
+          {order.status === "pending" && <div className="order-detail-actions">
+            <button className="btn btn-primary" disabled={paymentBusy || busy} onClick={payNow}>
+              {paymentBusy ? "Đang kết nối PayOS..." : "Thanh toán qua PayOS"}
+            </button>
+            <button className="btn btn-danger" disabled={busy || paymentBusy} onClick={cancel}>{busy ? "Đang xử lý..." : "Hủy đơn hàng"}</button>
+          </div>}
         </section>
       </>}
     </div>
