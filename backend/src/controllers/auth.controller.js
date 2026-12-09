@@ -50,6 +50,48 @@ export const register = async (req, res) => {
   }
 };
 
+export const registerInstructor = async (req, res) => {
+  try {
+    const {
+      fullName,
+      email,
+      password,
+      phone,
+      topic,
+      experience,
+      courseIdea,
+      introduction = "",
+    } = req.body ?? {};
+
+    const result = await authService.registerInstructor(
+      {
+        fullName,
+        email,
+        password,
+        phone,
+        topic,
+        experience,
+        courseIdea,
+        introduction,
+      },
+      getRequestMetadata(req)
+    );
+
+    return res.status(201).json({
+      success: true,
+      message: "Đăng ký giảng viên thành công.",
+      data: result,
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      error.statusCode = 409;
+      error.message = "Email đã được sử dụng.";
+    }
+
+    return sendError(res, error);
+  }
+};
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;

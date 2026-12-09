@@ -69,13 +69,17 @@ export default function RegisterPage() {
     setError("");
 
     try {
-      await register(
+        await register(
         form.fullName.trim(),
         form.email.trim(),
         form.password
       );
 
-      navigate("/dashboard", { replace: true });
+      window.alert(
+        "Đăng ký tài khoản học viên thành công! Vui lòng đăng nhập để tiếp tục."
+      );
+
+      navigate("/login", { replace: true });
     } catch (err) {
       setError(
         getErrorMessage(err, "Đăng ký thất bại.")

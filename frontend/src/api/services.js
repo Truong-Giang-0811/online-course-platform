@@ -3,12 +3,25 @@ import api from "./client";
 // Backend trả về { success, message, data, pagination? } — các hàm dưới đây trả về body đó.
 const body = (promise) => promise.then((res) => res.data);
 
+
 export const authApi = {
-  register: (payload) => body(api.post("/auth/register", payload)),
-  login: (payload) => body(api.post("/auth/login", payload)),
-  logout: (refreshToken) => body(api.post("/auth/logout", { refreshToken })),
-  logoutAll: () => body(api.post("/auth/logout-all")),
-  me: () => body(api.get("/auth/me")),
+  register: (payload) =>
+    body(api.post("/auth/register", payload)),
+
+  registerInstructor: (payload) =>
+    body(api.post("/auth/register-instructor", payload)),
+
+  login: (payload) =>
+    body(api.post("/auth/login", payload)),
+
+  logout: (refreshToken) =>
+    body(api.post("/auth/logout", { refreshToken })),
+
+  logoutAll: () =>
+    body(api.post("/auth/logout-all")),
+
+  me: () =>
+    body(api.get("/auth/me")),
 };
 
 export const categoryApi = {
@@ -85,17 +98,28 @@ export const discoveryApi = {
   get: (id) => body(api.get(`/discovery/courses/${id}`)),
 };
 
-export const instructorApi = {
-  list: (params) => body(api.get("/instructors", { params })),
-  stats: () => body(api.get("/instructors/stats")),
-  get: (id) => body(api.get(`/instructors/${id}`)),
-  update: (id, payload) => body(api.put(`/instructors/${id}`, payload)),
-  setApplicationStatus: (id, applicationStatus, applicationNote = "") =>
-    body(api.patch(`/instructors/${id}/application-status`, { applicationStatus, applicationNote })),
-  setAccountStatus: (id, status) =>
-    body(api.patch(`/instructors/${id}/account-status`, { status })),
-};
 
+export const instructorApi = {
+  list: (params) =>
+    body(api.get("/instructors", { params })),
+
+  stats: () =>
+    body(api.get("/instructors/stats")),
+
+  get: (id) =>
+    body(api.get(`/instructors/${id}`)),
+
+  update: (id, payload) =>
+    body(api.put(`/instructors/${id}`, payload)),
+
+  setAccountStatus: (id, status) =>
+    body(
+      api.patch(
+        `/instructors/${id}/account-status`,
+        { status }
+      )
+    ),
+};
 
 export const enrollmentApi = {
   enrollFree: (courseId) => body(api.post(`/enrollments/${courseId}`)),

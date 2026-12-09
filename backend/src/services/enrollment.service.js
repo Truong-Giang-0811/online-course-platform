@@ -26,13 +26,36 @@ export const enrollInFreeCourse = async (studentId, courseId) => {
   const course = await Course.findById(courseId).select("_id title price status instructor category").lean();
   if (!course) fail("Không tìm thấy khóa học.", 404);
   if (course.status !== "published") fail("Khóa học hiện không được mở đăng ký.", 409);
-  const [categoryIsActive, instructorIsActive, instructorIsApproved] = await Promise.all([
-    Category.exists({ _id: course.category, isActive: true }),
-    User.exists({ _id: course.instructor, role: "instructor", status: "active" }),
-    InstructorProfile.exists({ user: course.instructor, applicationStatus: "approved" }),
+  const [
+    categoryIsActive,
+    instructorIsActive,
+    instructorHasProfile,
+  ] = await Promise.all([
+    Category.exists({
+      _id: course.category,
+      isActive: true,
+    }),
+
+    User.exists({
+      _id: course.instructor,
+      role: "instructor",
+      status: "active",
+    }),
+
+    InstructorProfile.exists({
+      user: course.instructor,
+    }),
   ]);
-  if (!categoryIsActive || !instructorIsActive || !instructorIsApproved) {
-    fail("Khóa học hiện không đủ điều kiện để đăng ký.", 409);
+
+  if (
+    !categoryIsActive ||
+    !instructorIsActive ||
+    !instructorHasProfile
+  ) {
+    fail(
+      "Khóa học hiện không đủ điều kiện để đăng ký.",
+      409
+    );
   }
   if (Number(course.price) > 0) {
     fail("Khóa học có phí. Vui lòng mua khóa học qua giỏ hàng và thanh toán.", 409);

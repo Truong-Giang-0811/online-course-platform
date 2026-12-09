@@ -17,25 +17,27 @@ import { authenticate } from "../middlewares/auth.middleware.js";
 import { authorize } from "../middlewares/role.middleware.js";
 
 import {
-  requireApprovedInstructor,
+  requireInstructorProfile,
   requireCourseOwner,
 } from "../middlewares/course-access.middleware.js";
 
 const router = Router();
 
-// Quản lý chương thuộc một khóa học.
+// Quản lý chương thuộc khóa học
 router.use("/:courseId/sections", sectionRoutes);
 
-// CREATE COURSE
+// Tạo khóa học
+// Instructor phải có hồ sơ, không cần Admin xét duyệt.
 router.post(
   "/",
   authenticate,
   authorize("instructor", "admin"),
-  requireApprovedInstructor,
+  requireInstructorProfile,
   createCourse
 );
 
-// GET MY COURSES - phải đặt trước /:id để tránh bị hiểu "mine" là courseId.
+// Danh sách khóa học của giảng viên
+// Đặt trước /:id
 router.get(
   "/mine",
   authenticate,
@@ -43,7 +45,7 @@ router.get(
   getMyCourses
 );
 
-// GET COURSE LIST
+// Danh sách khóa học
 router.get(
   "/",
   authenticate,
@@ -51,7 +53,7 @@ router.get(
   getCourses
 );
 
-// PUBLISH COURSE
+// Xuất bản khóa học
 router.patch(
   "/:id/publish",
   authenticate,
@@ -60,7 +62,7 @@ router.patch(
   publishCourse
 );
 
-// UNPUBLISH COURSE
+// Gỡ xuất bản khóa học
 router.patch(
   "/:id/unpublish",
   authenticate,
@@ -69,7 +71,7 @@ router.patch(
   unpublishCourse
 );
 
-// GET COURSE DETAIL
+// Chi tiết khóa học
 router.get(
   "/:id",
   authenticate,
@@ -77,7 +79,7 @@ router.get(
   getCourseById
 );
 
-// UPDATE COURSE
+// Cập nhật khóa học
 router.put(
   "/:id",
   authenticate,
@@ -86,7 +88,7 @@ router.put(
   updateCourse
 );
 
-// DELETE COURSE
+// Xóa khóa học
 router.delete(
   "/:id",
   authenticate,

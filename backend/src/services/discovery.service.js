@@ -24,15 +24,26 @@ const SORTS = {
 };
 
 const getEligibleInstructorIds = async () => {
-  const profiles = await InstructorProfile.find({ applicationStatus: "approved" }).select("user").lean();
-  const profileUserIds = profiles.map((profile) => profile.user);
-  if (!profileUserIds.length) return [];
+  // Chỉ lấy các tài khoản giảng viên đang hoạt động.
   const instructors = await User.find({
-    _id: { $in: profileUserIds },
     role: "instructor",
     status: "active",
-  }).select("_id").lean();
-  return instructors.map((instructor) => instructor._id);
+  })
+    .select("_id")
+    .lean();
+
+  if (!instructors.length) return [];
+
+  // Giảng viên phải có hồ sơ, không cần xét duyệt.
+  const profiles = await InstructorProfile.find({
+    user: {
+      $in: instructors.map((item) => item._id),
+    },
+  })
+    .select("user")
+    .lean();
+
+  return profiles.map((profile) => profile.user);
 };
 
 export const getDiscoveryFilters = async () => {
