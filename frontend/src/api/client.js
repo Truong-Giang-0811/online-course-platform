@@ -59,7 +59,13 @@ export const refreshTokens = () => {
   return refreshPromise;
 };
 
-const NO_REFRESH_PATHS = ["/auth/login", "/auth/register", "/auth/refresh", "/auth/logout"];
+const NO_REFRESH_PATHS = [
+  "/auth/login",
+  "/auth/register",
+  "/auth/register-instructor",
+  "/auth/refresh",
+  "/auth/logout",
+];
 
 api.interceptors.response.use(
   (response) => response,

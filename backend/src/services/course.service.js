@@ -106,7 +106,10 @@ const validateTags = async (tagIds = []) => {
   return tags.map((tag) => tag._id);
 };
 
-// Kiểm tra Instructor có tài khoản hoạt động và hồ sơ giảng viên đã được duyệt.
+
+// Kiểm tra giảng viên có tài khoản hoạt động và hồ sơ hợp lệ.
+// Không cần Admin xét duyệt.
+
 const validateInstructor = async (instructorId) => {
   if (!isValidId(instructorId)) {
     throw createError("Instructor ID không hợp lệ.");
@@ -119,16 +122,21 @@ const validateInstructor = async (instructorId) => {
   }).select("_id");
 
   if (!instructor) {
-    throw createError("Instructor không tồn tại hoặc không hoạt động.", 404);
+    throw createError(
+      "Giảng viên không tồn tại hoặc tài khoản đã bị khóa.",
+      404
+    );
   }
 
-  const profile = await InstructorProfile.findOne({
+  const profile = await InstructorProfile.exists({
     user: instructorId,
-    applicationStatus: "approved",
-  }).select("_id");
+  });
 
   if (!profile) {
-    throw createError("Instructor chưa được Admin phê duyệt.", 403);
+    throw createError(
+      "Không tìm thấy hồ sơ giảng viên.",
+      404
+    );
   }
 
   return instructor._id;
