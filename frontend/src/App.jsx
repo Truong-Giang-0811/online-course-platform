@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AuthProvider from "./context/AuthProvider";
@@ -21,13 +21,18 @@ import CartPage from "./pages/CartPage";
 import WishlistPage from "./pages/WishlistPage";
 import OrdersPage from "./pages/OrdersPage";
 import AdminOrdersPage from "./pages/AdminOrdersPage";
-// import PaymentResultPage from "./pages/PaymentResultPage";
+
+//import PaymentResultPage from "./pages/PaymentResultPage";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
+
+import BecomeInstructorPage from "./pages/BecomeInstructorPage";
+
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<HomePage />} />
+      <Route path="/become-instructor" element={<BecomeInstructorPage />} />
       <Route element={<Layout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
