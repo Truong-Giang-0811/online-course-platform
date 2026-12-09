@@ -61,6 +61,12 @@ export const uploadApi = {
   image: (file) => uploadFile("/uploads/image", file),
   // Trả về { name, type, url, sizeBytes } — dùng trực tiếp làm một phần tử resources[] của bài học.
   file: (file) => uploadFile("/uploads/file", file),
+  // Video upload có thể lớn; backend stream file tạm và upload lên Cloudinary theo chunk.
+  video: (file, onUploadProgress) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return body(api.post("/uploads/video", formData, { onUploadProgress }));
+  },
 };
 
 const lessonsPath = (courseId, sectionId) => `/courses/${courseId}/sections/${sectionId}/lessons`;
@@ -124,6 +130,9 @@ export const wishlistApi = {
 
 export const paymentApi = {
   createCheckout: (orderId) => body(api.post(`/payments/orders/${orderId}/checkout`)),
+  getStatus: (orderId) => body(api.get(`/payments/orders/${orderId}/status`)),
+  mine: (params) => body(api.get("/payments/me", { params })),
+  getMine: (paymentId) => body(api.get(`/payments/me/${paymentId}`)),
 };
 
 export const orderApi = {

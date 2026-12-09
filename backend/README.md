@@ -16,3 +16,23 @@ Phase	Chức năng	Nội dung chính
 18	Notification Management	Thông báo đơn hàng, thanh toán, bài học mới, tin nhắn
 19	Conversation & Message	Nhắn tin giữa học viên và giảng viên
 20	Call Session	Quản lý phiên gọi trực tuyến
+
+## AI Service integration (Video Ingestion)
+Configure the backend-to-AI-service connection:
+
+```env
+AI_SERVICE_URL=http://localhost:8000
+AI_SERVICE_API_KEY=the_same_secret_as_ai_service
+```
+
+After a lesson has been saved with `videoProvider: "cloudinary"`, an authorized course owner/admin can request ingestion:
+`POST /api/courses/:courseId/sections/:sectionId/lessons/:lessonId/ai/ingest`
+
+The Backend authenticates the user and checks course ownership before calling the Python AI Service.
+
+When publishing a course, the backend submits its Cloudinary lesson videos to AI Service and starts extraction in the background. The lesson stores `aiJobId` and `aiVideoPublicId`. Video download occurs before the publish response, so large courses can take time. YouTube and external videos are not processed. Publishing does not wait for extraction or moderation and does not imply that content has been reviewed.
+
+The current AI background task runs in the service process and is not a durable queue: restarting the service can interrupt it. Inspect jobs via the AI Service `GET /api/v1/videos/jobs/{job_id}` with the service key. This integration does not yet provide restart recovery, concurrent-publish deduplication or an instructor status screen. Configure FFmpeg, FFprobe, Whisper and Tesseract before testing.
+
+## Duong dan du an cua giang 
+cd D:\CODE\Ngon_ngu_kich_ban\Bao_cao_cuoi_ki

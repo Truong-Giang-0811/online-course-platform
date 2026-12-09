@@ -1,5 +1,6 @@
 import path from "node:path";
-import { uploadBuffer } from "../libs/cloudinary.js";
+import { unlink } from "node:fs/promises";
+import { uploadBuffer, uploadVideoFile } from "../libs/cloudinary.js";
 import { getResourceType } from "../middlewares/upload.middleware.js";
 
 const handleError = (res, error) => {
@@ -68,5 +69,38 @@ export const uploadResource = async (req, res) => {
     });
   } catch (error) {
     return handleError(res, error);
+  }
+};
+
+
+// POST /api/uploads/video — video bài giảng. File được upload theo chunk từ ổ đĩa tạm.
+export const uploadVideo = async (req, res) => {
+  const tempPath = req.file?.path;
+  try {
+    const result = await uploadVideoFile(tempPath, {
+      folder: "online-course/videos",
+      resource_type: "video",
+      use_filename: false,
+    });
+    return res.status(201).json({
+      success: true,
+      message: "Upload video thành công.",
+      data: {
+        url: result.secure_url,
+        publicId: result.public_id,
+        resourceType: result.resource_type,
+        format: result.format,
+        durationSeconds: Math.round(result.duration || 0),
+        sizeBytes: result.bytes,
+      },
+    });
+  } catch (error) {
+    return handleError(res, error);
+  } finally {
+    if (tempPath) {
+      try { await unlink(tempPath); } catch (cleanupError) {
+        if (cleanupError.code !== "ENOENT") console.error("Không thể xóa video tạm:", cleanupError);
+      }
+    }
   }
 };

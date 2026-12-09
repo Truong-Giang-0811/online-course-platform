@@ -27,6 +27,7 @@ const menuByRole = {
     { to: "/my-learning", label: "Khóa học của tôi", icon: "▣" },
     { to: "/cart", label: "Giỏ hàng", icon: "🛒" },
     { to: "/orders", label: "Đơn hàng của tôi", icon: "▤" },
+    { to: "/payments", label: "Lịch sử thanh toán", icon: "₫" },
     { to: "/wishlist", label: "Yêu thích", icon: "♡" },
     { to: "/categories", label: "Danh mục", icon: "▧" },
     { to: "/profile", label: "Tài khoản", icon: "◉" },
@@ -61,7 +62,7 @@ export default function Layout() {
 
   const menu = menuByRole[user.role] || menuByRole.student;
   const pageTitle = menu.find((item) => item.to === location.pathname)?.label ||
-    (location.pathname.includes("/edit") ? "Chỉnh sửa khóa học" : location.pathname === "/cart" ? "Giỏ hàng" : location.pathname === "/wishlist" ? "Yêu thích" : location.pathname.startsWith("/orders") ? "Đơn hàng" : location.pathname.startsWith("/manage-orders") ? "Quản lý đơn hàng" : "Chi tiết khóa học");
+    (location.pathname.includes("/edit") ? "Chỉnh sửa khóa học" : location.pathname === "/cart" ? "Giỏ hàng" : location.pathname === "/wishlist" ? "Yêu thích" : location.pathname.startsWith("/orders") ? "Đơn hàng" : location.pathname.startsWith("/payments") ? "Lịch sử thanh toán" : location.pathname.startsWith("/manage-orders") ? "Quản lý đơn hàng" : "Chi tiết khóa học");
 
   return (
     <div className="app-shell">

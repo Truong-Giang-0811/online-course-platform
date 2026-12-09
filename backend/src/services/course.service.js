@@ -1,5 +1,6 @@
 
 import mongoose from "mongoose";
+import { ingestLessonVideo, startVideoExtraction, getVideoJob } from "./ai-service.service.js";
 import {
   Course,
   User,
@@ -363,6 +364,19 @@ export const publishCourse = async (course, user) => {
   const lessonCount = await Lesson.countDocuments({ course: course._id });
   if (lessonCount === 0) {
     throw createError("Cần tạo ít nhất một bài học trước khi xuất bản.");
+  }
+
+  const videoLessons = await Lesson.find({ course: course._id, videoProvider: "cloudinary", videoUrl: { $ne: "" } });
+  for (const lesson of videoLessons) {
+    if (lesson.aiJobId && lesson.aiVideoPublicId === lesson.videoPublicId) {
+      const existing = await getVideoJob(lesson.aiJobId);
+      if (!["failed", "extraction_failed"].includes(existing.status)) continue;
+    }
+    const job = await ingestLessonVideo({ courseId: course._id, lesson });
+    await startVideoExtraction(job.job_id);
+    lesson.aiJobId = job.job_id;
+    lesson.aiVideoPublicId = lesson.videoPublicId;
+    await lesson.save();
   }
 
   course.status = "published";

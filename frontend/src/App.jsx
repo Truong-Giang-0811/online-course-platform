@@ -21,6 +21,8 @@ import CartPage from "./pages/CartPage";
 import WishlistPage from "./pages/WishlistPage";
 import OrdersPage from "./pages/OrdersPage";
 import AdminOrdersPage from "./pages/AdminOrdersPage";
+// import PaymentResultPage from "./pages/PaymentResultPage";
+import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 
 export function AppRoutes() {
   return (
@@ -43,6 +45,9 @@ export function AppRoutes() {
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/orders/:id" element={<OrdersPage />} />
+          {/* <Route path="/payment/result" element={<PaymentResultPage />} /> */}
+          <Route path="/payments" element={<PaymentHistoryPage />} />
+          <Route path="/payments/:id" element={<PaymentHistoryPage />} />
           <Route path="/my-learning" element={<MyLearningPage />} />
           <Route path="/learn/:courseId" element={<LearnCoursePage />} />
         </Route>

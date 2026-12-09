@@ -1,0 +1,84 @@
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import ProtectedRoute from "./components/ProtectedRoute";
+import AuthProvider from "./context/AuthProvider";
+import CategoriesPage from "./pages/CategoriesPage";
+import TagsPage from "./pages/TagsPage";
+import InstructorsPage from "./pages/InstructorsPage";
+import CourseDetailPage from "./pages/CourseDetailPage";
+import CourseFormPage from "./pages/CourseFormPage";
+import CoursesPage from "./pages/CoursesPage";
+import LoginPage from "./pages/LoginPage";
+import ProfilePage from "./pages/ProfilePage";
+import RegisterPage from "./pages/RegisterPage";
+import DashboardPage from "./pages/DashboardPage";
+import HomePage from "./pages/HomePage";
+import DiscoveryPage from "./pages/DiscoveryPage";
+import MyLearningPage from "./pages/MyLearningPage";
+import LearnCoursePage from "./pages/LearnCoursePage";
+import EnrollmentsPage from "./pages/EnrollmentsPage";
+import CartPage from "./pages/CartPage";
+import WishlistPage from "./pages/WishlistPage";
+import OrdersPage from "./pages/OrdersPage";
+import AdminOrdersPage from "./pages/AdminOrdersPage";
+import PaymentResultPage from "./pages/PaymentResultPage";
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<HomePage />} />
+      <Route element={<Layout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/courses" element={<DiscoveryPage />} />
+        <Route path="/courses/:id" element={<CourseDetailPage />} />
+
+        <Route element={<ProtectedRoute />}>
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={["student"]} />}>
+          <Route path="/cart" element={<CartPage />} />
+          <Route path="/wishlist" element={<WishlistPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/orders/:id" element={<OrdersPage />} />
+          <Route path="/payment/result" element={<PaymentResultPage />} />
+          <Route path="/my-learning" element={<MyLearningPage />} />
+          <Route path="/learn/:courseId" element={<LearnCoursePage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={["admin"]} />}>
+          <Route path="/enrollments" element={<EnrollmentsPage />} />
+          <Route path="/manage-orders" element={<AdminOrdersPage />} />
+          <Route path="/manage-orders/:id" element={<AdminOrdersPage />} />
+          <Route path="/manage-courses" element={<CoursesPage />} />
+          <Route path="/tags" element={<TagsPage />} />
+          <Route path="/instructors" element={<InstructorsPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={["instructor", "admin"]} />}>
+          <Route path="/courses/new" element={<CourseFormPage />} />
+          <Route path="/courses/:id/edit" element={<CourseFormPage />} />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={["instructor"]} />}>
+          <Route path="/my-courses" element={<CoursesPage mine />} />
+        </Route>
+
+        <Route path="*" element={<p className="muted center">Không tìm thấy trang.</p>} />
+      </Route>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}

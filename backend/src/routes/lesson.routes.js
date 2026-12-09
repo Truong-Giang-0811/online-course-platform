@@ -12,6 +12,7 @@ import {
   updateLesson,
   deleteLesson,
   reorderLessons,
+  ingestLessonVideo,
 } from "../controllers/lesson.controller.js";
 
 // Kế thừa courseId và sectionId từ các router cha.
@@ -22,6 +23,7 @@ router.get("/:lessonId", authenticate, authorize("student", "instructor", "admin
 
 router.post("/", authenticate, authorize("instructor", "admin"), requireCourseOwner, createLesson);
 router.put("/reorder", authenticate, authorize("instructor", "admin"), requireCourseOwner, reorderLessons);
+router.post("/:lessonId/ai/ingest", authenticate, authorize("instructor", "admin"), requireCourseOwner, ingestLessonVideo);
 router.put("/:lessonId", authenticate, authorize("instructor", "admin"), requireCourseOwner, updateLesson);
 router.delete("/:lessonId", authenticate, authorize("instructor", "admin"), requireCourseOwner, deleteLesson);
 

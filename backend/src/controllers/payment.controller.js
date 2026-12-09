@@ -10,6 +10,47 @@ const handleError = (res, error) => {
   });
 };
 
+
+export const getMyPaymentHistory = async (req, res) => {
+  try {
+    const result = await paymentService.getMyPaymentHistory(req.user.id, req.query);
+    return res.status(200).json({
+      success: true,
+      message: "Lấy lịch sử thanh toán thành công.",
+      data: result.payments,
+      pagination: result.pagination,
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+export const getMyPaymentDetail = async (req, res) => {
+  try {
+    const data = await paymentService.getMyPaymentById(req.params.paymentId, req.user.id);
+    return res.status(200).json({
+      success: true,
+      message: "Lấy chi tiết giao dịch thành công.",
+      data,
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
+export const getOrderPaymentStatus = async (req, res) => {
+  try {
+    const data = await paymentService.getPaymentStatusForOrder(req.params.orderId, req.user.id);
+    return res.status(200).json({
+      success: true,
+      message: "Lấy trạng thái thanh toán thành công.",
+      data,
+    });
+  } catch (error) {
+    return handleError(res, error);
+  }
+};
+
 export const createOrderPaymentLink = async (req, res) => {
   try {
     const data = await paymentService.createPaymentLinkForOrder(req.params.orderId, req.user.id);

@@ -110,11 +110,11 @@ function SectionItem({ courseId, section, index, total, editable, onChanged, onE
                 <span>
                   {lessonIndex + 1}. {lesson.title}
                   {lesson.isPreview && <span className="badge badge-green">Preview</span>}
-                  {getYouTubeId(lesson.videoUrl) && (
-                    <a className="badge" href={lesson.videoUrl} target="_blank" rel="noreferrer">
-                      ▶ YouTube
-                    </a>
-                  )}
+                  {lesson.videoProvider === "cloudinary" ? (
+                    <a className="badge" href={lesson.videoUrl} target="_blank" rel="noreferrer">▶ Cloudinary</a>
+                  ) : getYouTubeId(lesson.videoUrl) ? (
+                    <a className="badge" href={lesson.videoUrl} target="_blank" rel="noreferrer">▶ YouTube</a>
+                  ) : lesson.videoUrl ? <span className="badge">▶ Video URL</span> : null}
                   <span className="muted small"> · {formatDuration(lesson.durationSeconds)}</span>
                   {lesson.resources?.length > 0 && <span className="muted small"> · {lesson.resources.length} tài liệu</span>}
                 </span>

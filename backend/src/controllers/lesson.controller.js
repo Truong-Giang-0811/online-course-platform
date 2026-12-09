@@ -1,4 +1,5 @@
 import * as lessonService from "../services/lesson.service.js";
+import { ingestLessonVideo as requestVideoIngestion } from "../services/ai-service.service.js";
 
 const handleError = (res, error) => {
   console.error("Lesson Controller Error:", error);
@@ -48,4 +49,30 @@ export const reorderLessons = async (req, res) => {
     const data = await lessonService.reorderLessons(req.course, req.params.sectionId, req.body, req.user);
     return res.status(200).json({ success: true, message: "Sắp xếp bài học thành công.", data });
   } catch (error) { return handleError(res, error); }
+};
+
+
+export const ingestLessonVideo = async (req, res) => {
+  try {
+    const lesson = await lessonService.getLessonById(
+      req.course,
+      req.params.sectionId,
+      req.params.lessonId
+    );
+    const data = await requestVideoIngestion({
+      courseId: req.course._id,
+      lesson,
+    });
+    return res.status(201).json({
+      success: true,
+      message: "Video đã được AI Service tiếp nhận thành công.",
+      data,
+    });
+  } catch (error) {
+    console.error("Lesson Video Ingestion Error:", error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.statusCode ? error.message : "Lỗi máy chủ khi gửi video đến AI Service.",
+    });
+  }
 };

@@ -67,7 +67,7 @@ const validateResources = (resources) => {
   });
 };
 
-const allowedFields = new Set(["title", "videoUrl", "content", "resources", "durationSeconds", "isPreview"]);
+const allowedFields = new Set(["title", "videoUrl", "videoProvider", "videoPublicId", "content", "resources", "durationSeconds", "isPreview"]);
 const parseData = (data, creating = false) => {
   if (!data || typeof data !== "object" || Array.isArray(data)) fail("Dữ liệu bài học không hợp lệ.");
   const keys = Object.keys(data);
@@ -79,6 +79,21 @@ const parseData = (data, creating = false) => {
   const result = {};
   if (Object.hasOwn(data, "title")) result.title = validateText(data.title, "Tiêu đề bài học", 180, true);
   if (Object.hasOwn(data, "videoUrl")) result.videoUrl = validateUrl(data.videoUrl, "videoUrl");
+  if (Object.hasOwn(data, "videoProvider")) {
+    if (!["youtube", "cloudinary", "external"].includes(data.videoProvider)) fail("videoProvider không hợp lệ.");
+    result.videoProvider = data.videoProvider;
+  }
+  if (Object.hasOwn(data, "videoPublicId")) {
+    result.videoPublicId = validateText(data.videoPublicId, "videoPublicId", 500);
+  }
+  const provider = result.videoProvider;
+  const publicId = result.videoPublicId;
+  if (provider === "cloudinary" && !publicId) {
+    fail("videoPublicId là bắt buộc với video Cloudinary.");
+  }
+  if (provider && provider !== "cloudinary" && publicId) {
+    fail("videoPublicId chỉ được sử dụng với video Cloudinary.");
+  }
   if (Object.hasOwn(data, "content")) result.content = validateText(data.content, "Nội dung", 200000);
   if (Object.hasOwn(data, "resources")) result.resources = validateResources(data.resources);
   if (Object.hasOwn(data, "durationSeconds")) {

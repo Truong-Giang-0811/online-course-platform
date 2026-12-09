@@ -1,4 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
+import { createReadStream } from "node:fs";
 
 let configured = false;
 
@@ -28,4 +29,25 @@ export const uploadBuffer = (buffer, options) =>
       return resolve(result);
     });
     stream.end(buffer);
+  });
+
+// Upload video từ file tạm bằng chunked upload để không nạp toàn bộ video vào RAM.
+export const uploadVideoFile = (filePath, options) =>
+  new Promise((resolve, reject) => {
+    const stream = getCloudinary().uploader.upload_chunked_stream({
+      resource_type: "video",
+      chunk_size: 6_000_000,
+      ...options,
+    }, (error, result) => {
+      if (error) {
+        reader.destroy();
+        return reject(error);
+      }
+      if (!result?.secure_url || !result?.public_id) return reject(new Error("Cloudinary không trả về thông tin video hợp lệ."));
+      resolve(result);
+    });
+    const reader = createReadStream(filePath);
+    reader.on("error", (error) => { stream.destroy(); reject(error); });
+    stream.on("error", (error) => { reader.destroy(); reject(error); });
+    reader.pipe(stream);
   });

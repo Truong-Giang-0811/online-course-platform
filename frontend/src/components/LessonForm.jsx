@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { uploadApi } from "../api/services";
 import Alert from "./Alert";
 import FileUploadButton from "./FileUploadButton";
@@ -6,9 +6,14 @@ import { MAX_FILE_MB, RESOURCE_ACCEPT, RESOURCE_TYPES, formatBytes } from "../ut
 import { validateLesson } from "../utils/validation";
 import { getYouTubeEmbedUrl } from "../utils/youtube";
 
+const MAX_VIDEO_MB = 100;
+const VIDEO_ACCEPT = ".mp4,.mov,.webm,.m4v,.mkv,video/mp4,video/quicktime,video/webm,video/x-m4v,video/x-matroska";
+
 const toForm = (lesson) => ({
   title: lesson?.title || "",
   videoUrl: lesson?.videoUrl || "",
+  videoProvider: lesson?.videoProvider === "cloudinary" ? "cloudinary" : (getYouTubeEmbedUrl(lesson?.videoUrl || "") ? "youtube" : (lesson?.videoProvider || "external")),
+  videoPublicId: lesson?.videoPublicId || "",
   content: lesson?.content || "",
   durationSeconds: String(lesson?.durationSeconds ?? 0),
   isPreview: Boolean(lesson?.isPreview),
@@ -19,6 +24,8 @@ const toForm = (lesson) => ({
 const toLessonPayload = (form) => ({
   title: form.title.trim(),
   videoUrl: form.videoUrl.trim(),
+  videoProvider: form.videoProvider,
+  videoPublicId: form.videoProvider === "cloudinary" ? form.videoPublicId : "",
   content: form.content,
   durationSeconds: Number(form.durationSeconds),
   isPreview: form.isPreview,
@@ -34,11 +41,48 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
   const [form, setForm] = useState(() => toForm(lesson));
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [videoFileName, setVideoFileName] = useState("");
+  const videoInputRef = useRef(null);
 
   const update = (field) => (e) =>
     setForm({ ...form, [field]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
-  const embedUrl = getYouTubeEmbedUrl(form.videoUrl);
+  const embedUrl = form.videoProvider === "youtube" ? getYouTubeEmbedUrl(form.videoUrl) : null;
+
+  const handleVideoUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    if (file.size > MAX_VIDEO_MB * 1024 * 1024) {
+      setError(`Video vượt quá ${MAX_VIDEO_MB}MB.`);
+      return;
+    }
+    setUploadingVideo(true);
+    setVideoFileName(file.name);
+    setUploadProgress(0);
+    setError("");
+    try {
+      const response = await uploadApi.video(file, (progressEvent) => {
+        if (progressEvent.total) setUploadProgress(Math.round((progressEvent.loaded * 100) / progressEvent.total));
+      });
+      const video = response.data;
+      setForm((current) => ({
+        ...current,
+        videoUrl: video.url,
+        videoProvider: "cloudinary",
+        videoPublicId: video.publicId,
+        durationSeconds: video.durationSeconds > 0 ? String(video.durationSeconds) : current.durationSeconds,
+      }));
+    } catch (err) {
+      setVideoFileName("");
+      setError(err?.response?.data?.message || err.message || "Upload video thất bại.");
+    } finally {
+      setUploadingVideo(false);
+      setUploadProgress(0);
+    }
+  };
 
   const updateResource = (index, field, value) =>
     setForm({ ...form, resources: form.resources.map((r, i) => (i === index ? { ...r, [field]: value } : r)) });
@@ -69,25 +113,44 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
       </label>
       <div className="form-row">
         <label>
-          Video URL
-          <input value={form.videoUrl} placeholder="https://..." onChange={update("videoUrl")} />
+          Nguồn video
+          <select value={form.videoProvider} onChange={(event) => setForm((current) => ({
+            ...current,
+            videoProvider: event.target.value,
+            videoUrl: "",
+            videoPublicId: "",
+          }))}>
+            <option value="cloudinary">Upload video lên Cloudinary</option>
+            <option value="youtube">Link YouTube</option>
+            <option value="external">URL video bên ngoài</option>
+          </select>
         </label>
         <label>
           Thời lượng (giây)
           <input type="number" min={0} value={form.durationSeconds} onChange={update("durationSeconds")} />
         </label>
       </div>
-      {embedUrl ? (
-        <iframe
-          className="video-preview"
-          src={embedUrl}
-          title="Xem trước video YouTube"
-          allow="accelerometer; encrypted-media; picture-in-picture"
-          allowFullScreen
-        />
+      {form.videoProvider === "cloudinary" ? (
+        <div className="video-upload-field">
+          <label htmlFor="lesson-video-upload">Chọn video bài giảng</label>
+          <input id="lesson-video-upload" ref={videoInputRef} type="file" accept={VIDEO_ACCEPT} onChange={handleVideoUpload} disabled={uploadingVideo || submitting} hidden />
+          <button type="button" className="btn btn-sm" onClick={() => videoInputRef.current?.click()} disabled={uploadingVideo || submitting}>Chọn tệp video</button>
+          <p className="muted small">MP4, MOV, WEBM, M4V hoặc MKV · tối đa {MAX_VIDEO_MB}MB. Video sẽ được tải lên Cloudinary ngay sau khi chọn.</p>
+          {videoFileName && <p className="small">Tệp video: {videoFileName}</p>}
+          {uploadingVideo && <p className="muted small">Đang upload video: {uploadProgress}%</p>}
+          {form.videoUrl && form.videoProvider === "cloudinary" && !uploadingVideo && <p className="small">✓ Video đã được upload. <a href={form.videoUrl} target="_blank" rel="noreferrer">Mở video</a></p>}
+        </div>
       ) : (
-        form.videoUrl.trim() && <p className="muted small">Không nhận diện được link YouTube — sẽ lưu như link video thường.</p>
+        <label>
+          {form.videoProvider === "youtube" ? "YouTube URL" : "Video URL"}
+          <input value={form.videoUrl} placeholder="https://..." onChange={update("videoUrl")} />
+        </label>
       )}
+      {embedUrl ? (
+        <iframe className="video-preview" src={embedUrl} title="Xem trước video YouTube" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
+      ) : form.videoProvider === "cloudinary" && form.videoUrl ? (
+        <video className="video-preview" src={form.videoUrl} controls preload="metadata" />
+      ) : null}
       <label>
         Nội dung
         <textarea rows={4} value={form.content} onChange={update("content")} />
@@ -150,7 +213,7 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
       </fieldset>
 
       <div className="actions">
-        <button className="btn btn-primary" disabled={submitting}>
+        <button className="btn btn-primary" disabled={submitting || uploadingVideo}>
           {lesson ? "Lưu bài học" : "Thêm bài học"}
         </button>
         <button type="button" className="btn" onClick={onCancel}>

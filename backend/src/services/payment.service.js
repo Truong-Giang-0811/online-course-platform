@@ -108,14 +108,23 @@ export const createPaymentLinkForOrder = async (orderId, userId) => {
 
   try {
     const payOS = getPayOSClient();
-    const { returnUrl, cancelUrl } = getPayOSRedirectUrls();
+    const { returnUrl: baseReturnUrl, cancelUrl: baseCancelUrl } = getPayOSRedirectUrls();
+    // Gắn orderId vào URL điều hướng để frontend có thể truy vấn trạng thái
+    // đơn hàng từ backend sau khi PayOS redirect về OrbitLearn.
+    const returnUrl = new URL(baseReturnUrl);
+    returnUrl.searchParams.set("orderId", String(order._id));
+    returnUrl.searchParams.set("paymentResult", "return");
+    const cancelUrl = new URL(baseCancelUrl);
+    cancelUrl.searchParams.set("orderId", String(order._id));
+    cancelUrl.searchParams.set("paymentResult", "cancel");
+
     const paymentLink = await payOS.paymentRequests.create({
       orderCode: payment.orderCode,
       amount,
       description: `OL${String(payment.orderCode).slice(-7)}`,
       items,
-      cancelUrl,
-      returnUrl,
+      cancelUrl: cancelUrl.toString(),
+      returnUrl: returnUrl.toString(),
       expiredAt: Math.floor(Date.now() / 1000) + 15 * 60,
     });
 
@@ -141,6 +150,26 @@ export const createPaymentLinkForOrder = async (orderId, userId) => {
   }
 };
 
+
+/**
+ * Trả trạng thái Order và lần Payment gần nhất cho chủ đơn hàng.
+ * Dùng cho trang kết quả thanh toán; không thay thế xác minh Webhook.
+ */
+export const getPaymentStatusForOrder = async (orderId, userId) => {
+  if (!mongoose.isValidObjectId(orderId)) fail("Mã đơn hàng không hợp lệ.");
+
+  const order = await Order.findOne({ _id: orderId, user: userId })
+    .select("_id status totalAmount currency paidAt cancelledAt createdAt")
+    .lean();
+  if (!order) fail("Không tìm thấy đơn hàng.", 404);
+
+  const payment = await Payment.findOne({ order: order._id, provider: "payos" })
+    .sort({ createdAt: -1 })
+    .select("_id orderCode paymentLinkId amount currency status paidAt failureReason createdAt")
+    .lean();
+
+  return { order, payment };
+};
 
 /**
  * Xử lý dữ liệu webhook đã được PayOS SDK xác minh chữ ký.
@@ -169,7 +198,17 @@ export const handlePayOSWebhook = async (webhookData) => {
 
   const payment = await Payment.findOne({ provider: "payos", orderCode });
   if (!payment) {
-    fail("Không tìm thấy Payment tương ứng với orderCode PayOS.", 404);
+    // PayOS gửi webhook mẫu khi xác nhận/cập nhật webhook URL. Mẫu này có
+    // chữ ký hợp lệ nhưng orderCode không tồn tại trong DB OrbitLearn.
+    // ACK 2xx để PayOS xác nhận endpoint; tuyệt đối không tạo Order/Payment
+    // hoặc Enrollment từ một mã đơn hàng không được hệ thống khởi tạo.
+    console.warn("PayOS webhook ignored: no local Payment for orderCode", orderCode);
+    return {
+      processed: false,
+      ignored: true,
+      reason: "payment_not_found",
+      orderCode,
+    };
   }
   if (Number(payment.amount) !== amount) {
     fail("Số tiền webhook không khớp với Payment.", 409);
@@ -215,4 +254,77 @@ export const handlePayOSWebhook = async (webhookData) => {
     orderId: order._id,
     enrollmentCount: enrollments.length,
   };
+};
+
+
+const toPage = (value, fallback, max) => {
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, max) : fallback;
+};
+
+const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const studentPaymentFields = [
+  "_id", "order", "user", "provider", "orderCode", "paymentLinkId",
+  "providerTransactionId", "transactionReference", "amount", "currency",
+  "status", "paidAt", "failureReason", "createdAt", "updatedAt",
+].join(" ");
+
+const studentOrderPopulate = {
+  path: "order",
+  select: "_id status totalAmount currency createdAt paidAt items.courseTitle items.price",
+};
+
+/** Danh sách giao dịch của chính học viên, hỗ trợ lọc/tìm kiếm và phân trang. */
+export const getMyPaymentHistory = async (userId, query = {}) => {
+  const page = toPage(query.page, 1, 1_000_000);
+  const limit = toPage(query.limit, 10, 50);
+  const filter = { user: userId };
+
+  if (["pending", "paid", "failed", "cancelled"].includes(query.status)) {
+    filter.status = query.status;
+  }
+
+  const search = String(query.search || "").trim().slice(0, 100);
+  if (search) {
+    const alternatives = [];
+    if (/^\d+$/.test(search)) alternatives.push({ orderCode: Number(search) });
+    const safeSearch = escapeRegex(search);
+    alternatives.push(
+      { transactionReference: { $regex: safeSearch, $options: "i" } },
+      { providerTransactionId: { $regex: safeSearch, $options: "i" } },
+      { paymentLinkId: { $regex: safeSearch, $options: "i" } },
+    );
+    if (mongoose.isValidObjectId(search)) alternatives.push({ order: search });
+    filter.$or = alternatives;
+  }
+
+  const [payments, total] = await Promise.all([
+    Payment.find(filter)
+      .select(studentPaymentFields)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .populate(studentOrderPopulate)
+      .lean(),
+    Payment.countDocuments(filter),
+  ]);
+
+  return {
+    payments,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+};
+
+/** Chi tiết một giao dịch; điều kiện user ngăn truy cập giao dịch của người khác. */
+export const getMyPaymentById = async (paymentId, userId) => {
+  if (!mongoose.isValidObjectId(paymentId)) fail("Mã giao dịch không hợp lệ.");
+
+  const payment = await Payment.findOne({ _id: paymentId, user: userId })
+    .select(studentPaymentFields)
+    .populate(studentOrderPopulate)
+    .lean();
+
+  if (!payment) fail("Không tìm thấy giao dịch.", 404);
+  return payment;
 };
