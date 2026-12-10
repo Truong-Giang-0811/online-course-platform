@@ -1,4 +1,5 @@
 import * as authService from "../services/auth.service.js";
+import { getPasswordError } from "../utils/password.js";
 
 const sendError = (res, error) => {
   const statusCode = error.statusCode || 500;
@@ -31,8 +32,9 @@ export const register = async (req, res) => {
     if (!emailPattern.test(normalizedEmail) || normalizedEmail.length > 254) {
       return res.status(400).json({ success: false, message: "Email không hợp lệ." });
     }
-    if (password.length < 8 || password.length > 72) {
-      return res.status(400).json({ success: false, message: "Mật khẩu phải có từ 8 đến 72 ký tự." });
+    const passwordError = getPasswordError(password);
+    if (passwordError) {
+      return res.status(400).json({ success: false, message: passwordError });
     }
 
     const result = await authService.register(

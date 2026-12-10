@@ -21,7 +21,7 @@ import {
 import { getErrorMessage } from "../api/client";
 import Alert from "../components/Alert";
 import { useAuth } from "../context/auth-context";
-import { validateRegister } from "../utils/validation";
+import { PASSWORD_RULES, validateRegister } from "../utils/validation";
 import "./AuthPages.css";
 
 const registerPhoto =
@@ -90,16 +90,10 @@ export default function RegisterPage() {
   };
 
   const rules = [
-    {
-      text: "Ít nhất 8 ký tự",
-      valid: form.password.length >= 8,
-    },
-    {
-      text: "Tối đa 72 ký tự",
-      valid:
-        form.password.length > 0 &&
-        form.password.length <= 72,
-    },
+    ...PASSWORD_RULES.map((rule) => ({
+      text: rule.text,
+      valid: rule.test(form.password),
+    })),
     {
       text: "Xác nhận trùng khớp",
       valid:

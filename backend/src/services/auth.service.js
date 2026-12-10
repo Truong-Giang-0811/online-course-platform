@@ -5,6 +5,7 @@ import RefreshToken from "../models/refresh-token.model.js";
 
 import {
   hashPassword,
+  getPasswordError,
   comparePassword,
 } from "../utils/password.js";
 
@@ -229,14 +230,9 @@ export const registerInstructor = async (
   // 5. Kiểm tra mật khẩu
   // ----------------------------------------------------------
 
-  if (
-    password.length < 8 ||
-    password.length > 72
-  ) {
-    throw createHttpError(
-      "Mật khẩu phải có từ 8 đến 72 ký tự.",
-      400
-    );
+  const passwordError = getPasswordError(password);
+  if (passwordError) {
+    throw createHttpError(passwordError, 400);
   }
 
   // ----------------------------------------------------------

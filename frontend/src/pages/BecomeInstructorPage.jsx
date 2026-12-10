@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/auth-context";
 import { getErrorMessage } from "../api/client";
+import { getPasswordError } from "../utils/validation";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -231,13 +232,9 @@ export default function BecomeInstructorPage() {
       return;
     }
 
-    if (
-      form.password.length < 8 ||
-      form.password.length > 72
-    ) {
-      setRegisterError(
-        "Mật khẩu phải có từ 8 đến 72 ký tự."
-      );
+    const passwordError = getPasswordError(form.password);
+    if (passwordError) {
+      setRegisterError(passwordError);
       return;
     }
 
@@ -920,7 +917,7 @@ export default function BecomeInstructorPage() {
                             : "password"
                         }
                         required
-                        minLength={8}
+                        minLength={12}
                         maxLength={72}
                         autoComplete="new-password"
                         value={form.password}
@@ -990,7 +987,7 @@ export default function BecomeInstructorPage() {
                             : "password"
                         }
                         required
-                        minLength={8}
+                        minLength={12}
                         maxLength={72}
                         autoComplete="new-password"
                         value={form.confirmPassword}

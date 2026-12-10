@@ -1,11 +1,30 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Giống backend/src/utils/password.js: ≥12 ký tự, chữ thường, chữ hoa, số, ký tự đặc biệt, ≤72 byte (giới hạn bcrypt).
+export const PASSWORD_RULES = [
+  { text: "Ít nhất 12 ký tự", test: (p) => p.length >= 12 },
+  { text: "Có chữ hoa và chữ thường", test: (p) => /[a-z]/.test(p) && /[A-Z]/.test(p) },
+  { text: "Có chữ số", test: (p) => /\d/.test(p) },
+  { text: "Có ký tự đặc biệt", test: (p) => /[^A-Za-z0-9]/.test(p) },
+  { text: "Tối đa 72 ký tự không dấu", test: (p) => p.length > 0 && new TextEncoder().encode(p).length <= 72 },
+];
+
+export const getPasswordError = (password) => {
+  if (password.length < 12) return "Mật khẩu phải có ít nhất 12 ký tự.";
+  if (new TextEncoder().encode(password).length > 72) return "Mật khẩu quá dài (tối đa 72 ký tự không dấu).";
+  if (!PASSWORD_RULES.slice(1, 4).every((rule) => rule.test(password))) {
+    return "Mật khẩu phải gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.";
+  }
+  return "";
+};
+
 // Kiểm tra giống phía backend (auth.controller.js) để báo lỗi sớm.
 export const validateRegister = ({ fullName, email, password, confirmPassword }) => {
   const name = fullName.trim();
   if (name.length < 2 || name.length > 120) return "Họ tên phải có từ 2 đến 120 ký tự.";
   if (!EMAIL_PATTERN.test(email.trim()) || email.trim().length > 254) return "Email không hợp lệ.";
-  if (password.length < 8 || password.length > 72) return "Mật khẩu phải có từ 8 đến 72 ký tự.";
+  const passwordError = getPasswordError(password);
+  if (passwordError) return passwordError;
   if (password !== confirmPassword) return "Mật khẩu xác nhận không khớp.";
   return "";
 };
