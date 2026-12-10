@@ -1,5 +1,6 @@
 import express from "express";
 import dotenv from "dotenv";
+import helmet from "helmet";
 import connectDB from "./libs/db.js";
 import authRoutes from "./routes/auth.routes.js";
 import courseRoutes from "./routes/course.routes.js";
@@ -12,6 +13,12 @@ import enrollmentRoutes from "./routes/enrollment.routes.js";
 import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
+import {
+  apiLimiter,
+  errorHandler,
+  rejectMongoOperators,
+  securityLogger,
+} from "./middlewares/security.middleware.js";
 
 
 
@@ -20,8 +27,17 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5001;
 
+// App chạy sau Cloudflare Tunnel: tin 1 proxy để req.ip là IP thật của người dùng (cần cho rate limit, log).
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
+app.use(helmet());
+app.use(securityLogger);
+app.use("/api", apiLimiter);
+
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(rejectMongoOperators);
 
 app.get("/api/health", (req, res) => {
   res.status(200).json({
@@ -48,6 +64,8 @@ app.use((req, res) => {
     message: `Không tìm thấy endpoint: ${req.method} ${req.originalUrl}`,
   });
 });
+
+app.use(errorHandler);
 
 const startServer = async () => {
   await connectDB();

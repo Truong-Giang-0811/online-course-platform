@@ -12,17 +12,18 @@ import {
 } from "../controllers/auth.controller.js";
 
 import { authenticate } from "../middlewares/auth.middleware.js";
+import { authLimiter } from "../middlewares/security.middleware.js";
 
 const router = Router();
 
 // Đăng ký học viên
-router.post("/register", register);
+router.post("/register", authLimiter, register);
 
 // Đăng ký giảng viên - không cần Admin xét duyệt
-router.post("/register-instructor", registerInstructor);
+router.post("/register-instructor", authLimiter, registerInstructor);
 
 // Đăng nhập chung cho cả 3 actor
-router.post("/login", login);
+router.post("/login", authLimiter, login);
 
 // Quản lý phiên đăng nhập
 router.post("/refresh", refresh);
