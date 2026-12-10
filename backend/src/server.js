@@ -70,8 +70,9 @@ app.use(errorHandler);
 const startServer = async () => {
   await connectDB();
 
-  app.listen(PORT, () => {
-    console.log(`Server is running at http://localhost:${PORT}`);
+  // Chỉ nhận kết nối trong máy: mọi request phải đi qua Cloudflare Tunnel, không ai gọi thẳng được để giả X-Forwarded-For.
+  app.listen(PORT, "127.0.0.1", () => {
+    console.log(`Server is running at http://127.0.0.1:${PORT}`);
   });
 };
 

@@ -11,7 +11,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     proxy: {
-      '/api': 'http://localhost:5001',
+      '/api': 'http://127.0.0.1:5001',
     },
   },
   // Cho phép truy cập qua Cloudflare Tunnel (Quick Tunnel và tên miền riêng); preview dùng lại proxy /api ở trên.
