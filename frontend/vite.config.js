@@ -14,9 +14,9 @@ export default defineConfig({
       '/api': 'http://localhost:5001',
     },
   },
-  // Cho phép truy cập qua Cloudflare Quick Tunnel (*.trycloudflare.com); preview dùng lại proxy /api ở trên.
+  // Cho phép truy cập qua Cloudflare Tunnel (Quick Tunnel và tên miền riêng); preview dùng lại proxy /api ở trên.
   preview: {
-    allowedHosts: ['.trycloudflare.com'],
+    allowedHosts: ['.trycloudflare.com', '.vutruonggiang08.id.vn'],
   },
   test: {
     environment: 'jsdom',
