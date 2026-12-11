@@ -1,17 +1,34 @@
 
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
-
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  BookOpen,
+  BookOpenCheck,
+  CheckCircle2,
+  Clock3,
+  FolderOpen,
+  GraduationCap,
+  Layers3,
+  Plus,
+  Search,
+  ArrowRight,
+  AlertCircle,
+  RefreshCw,
+  Tags,
+  Users,
+  ShoppingBag,
+  UserRound,
+  Heart,
+  ListChecks,
+} from "lucide-react";
 
 import { getErrorMessage } from "../api/client";
 
 import {
   categoryApi,
   courseApi,
+  discoveryApi,
+  enrollmentApi,
   tagApi,
 } from "../api/services";
 
@@ -24,44 +41,263 @@ import {
 
 import Alert from "../components/Alert";
 
-import "./AdminWorkspace.css";
+import "./DashboardPage.css";
 
 // ============================================================
 // HELPERS
 // ============================================================
 
-const getTotal = (
-  response,
-  rows = []
-) =>
-  response?.pagination?.total ??
-  response?.data?.length ??
-  rows.length;
+const getRows = (response) => {
+  const value = response?.data;
 
-const getCourseListPath = (role) => {
+  if (Array.isArray(value)) return value;
+  if (Array.isArray(value?.items)) return value.items;
+  if (Array.isArray(value?.courses)) return value.courses;
+  if (Array.isArray(value?.enrollments)) {
+    return value.enrollments;
+  }
+
+  return [];
+};
+
+const getTotal = (response) => {
+  const total =
+    response?.pagination?.total ??
+    response?.data?.pagination?.total ??
+    response?.data?.total;
+
+  return typeof total === "number"
+    ? total
+    : getRows(response).length;
+};
+
+const initialData = {
+  courses: [],
+  enrollments: [],
+  courseTotal: 0,
+  publishedTotal: 0,
+  draftTotal: 0,
+  categoryTotal: 0,
+  tagTotal: 0,
+  enrollmentTotal: 0,
+  activeEnrollmentTotal: 0,
+};
+
+const formatNumber = (value) =>
+  new Intl.NumberFormat("vi-VN").format(value ?? 0);
+
+const getCourseId = (course) =>
+  course?._id || course?.id;
+
+const getCourseRoute = (role, courseId) => {
+  if (role === "instructor") {
+    return `/courses/${courseId}/edit`;
+  }
+
+  return `/courses/${courseId}`;
+};
+
+const getQuickLinks = (role) => {
   if (role === "admin") {
-    return "/manage-courses";
+    return [
+      {
+        to: "/manage-courses",
+        title: "Quản lý khóa học",
+        description: "Quản lý nội dung và trạng thái",
+        icon: BookOpen,
+      },
+      {
+        to: "/instructors",
+        title: "Giảng viên",
+        description: "Thông tin và tài khoản giảng viên",
+        icon: Users,
+      },
+      {
+        to: "/categories",
+        title: "Danh mục",
+        description: "Quản lý danh mục khóa học",
+        icon: FolderOpen,
+      },
+      {
+        to: "/tags",
+        title: "Thẻ khóa học",
+        description: "Tổ chức và phân loại khóa học",
+        icon: Tags,
+      },
+      {
+        to: "/enrollments",
+        title: "Đăng ký học",
+        description: "Theo dõi đăng ký của học viên",
+        icon: ListChecks,
+      },
+      {
+        to: "/manage-orders",
+        title: "Đơn hàng",
+        description: "Theo dõi và quản lý đơn hàng",
+        icon: ShoppingBag,
+      },
+    ];
   }
 
   if (role === "instructor") {
-    return "/my-courses";
+    return [
+      {
+        to: "/my-courses",
+        title: "Khóa học của tôi",
+        description: "Quản lý các khóa học đang có",
+        icon: BookOpen,
+      },
+      {
+        to: "/courses/new",
+        title: "Tạo khóa học",
+        description: "Bắt đầu xây dựng khóa học mới",
+        icon: Plus,
+      },
+      {
+        to: "/profile",
+        title: "Hồ sơ giảng viên",
+        description: "Cập nhật thông tin chuyên môn",
+        icon: UserRound,
+      },
+    ];
   }
 
-  return "/courses";
+  return [
+    {
+      to: "/my-learning",
+      title: "Khóa học của tôi",
+      description: "Xem các khóa học đã đăng ký",
+      icon: BookOpenCheck,
+    },
+    {
+      to: "/courses",
+      title: "Khám phá khóa học",
+      description: "Tìm khóa học phù hợp với bạn",
+      icon: Search,
+    },
+    {
+      to: "/orders",
+      title: "Đơn hàng",
+      description: "Kiểm tra lịch sử mua khóa học",
+      icon: ShoppingBag,
+    },
+    {
+      to: "/wishlist",
+      title: "Yêu thích",
+      description: "Những khóa học bạn đã lưu",
+      icon: Heart,
+    },
+    {
+      to: "/profile",
+      title: "Tài khoản",
+      description: "Quản lý thông tin cá nhân",
+      icon: UserRound,
+    },
+  ];
 };
 
-const getGreeting = (role) => {
-  switch (role) {
-    case "admin":
-      return "Quản trị hệ thống";
+// ============================================================
+// COURSE ITEM
+// ============================================================
 
-    case "instructor":
-      return "Không gian giảng viên";
+function CourseRow({
+  course,
+  to,
+  statusLabel,
+  status,
+  showPrice = true,
+}) {
+  const title = course?.title || "Khóa học";
 
-    default:
-      return "Không gian học tập";
-  }
-};
+  return (
+    <Link to={to} className="cgn-dash-course">
+      <div className="cgn-dash-course-cover">
+        {course?.coverImageUrl ? (
+          <img
+            src={course.coverImageUrl}
+            alt={title}
+            loading="lazy"
+          />
+        ) : (
+          <BookOpen size={23} strokeWidth={1.8} />
+        )}
+      </div>
+
+      <div className="cgn-dash-course-info">
+        <strong>{title}</strong>
+
+        <span>
+          {course?.category?.name ||
+            "Khóa học CGNdemy"}
+        </span>
+      </div>
+
+      {statusLabel && (
+        <span
+          className={`cgn-dash-status cgn-dash-status-${status || "default"}`}
+        >
+          {statusLabel}
+        </span>
+      )}
+
+      {showPrice && (
+        <strong className="cgn-dash-course-price">
+          {formatPrice(course?.price ?? 0)}
+        </strong>
+      )}
+
+      <ArrowRight
+        size={17}
+        className="cgn-dash-course-arrow"
+      />
+    </Link>
+  );
+}
+
+// ============================================================
+// EMPTY STATE
+// ============================================================
+
+function EmptyCourses({ role }) {
+  const isInstructor = role === "instructor";
+  const isStudent = role === "student";
+
+  return (
+    <div className="cgn-dash-empty">
+      <div className="cgn-dash-empty-icon">
+        <BookOpen size={27} />
+      </div>
+
+      <h3>
+        {isStudent
+          ? "Bạn chưa đăng ký khóa học nào"
+          : isInstructor
+            ? "Bạn chưa có khóa học nào"
+            : "Chưa có khóa học"}
+      </h3>
+
+      <p>
+        {isStudent
+          ? "Khám phá các khóa học và bắt đầu học ngay hôm nay."
+          : isInstructor
+            ? "Tạo khóa học đầu tiên để bắt đầu giảng dạy."
+            : "Các khóa học mới sẽ xuất hiện tại đây."}
+      </p>
+
+      {(isStudent || isInstructor) && (
+        <Link
+          to={isStudent ? "/courses" : "/courses/new"}
+          className="cgn-dash-button cgn-dash-button-primary"
+        >
+          {isStudent
+            ? "Khám phá khóa học"
+            : "Tạo khóa học"}
+          <ArrowRight size={16} />
+        </Link>
+      )}
+    </div>
+  );
+}
 
 // ============================================================
 // DASHBOARD
@@ -70,574 +306,497 @@ const getGreeting = (role) => {
 export default function DashboardPage() {
   const { user } = useAuth();
 
-  const [data, setData] = useState({
-    courses: [],
-    courseTotal: 0,
-    categoryTotal: 0,
-    tagTotal: 0,
-  });
+  const role = user?.role || "student";
 
+  const [data, setData] = useState(initialData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // ----------------------------------------------------------
-  // LOAD DASHBOARD DATA
-  // ----------------------------------------------------------
+  // ==========================================================
+  // FETCH DATA
+  // ==========================================================
 
   useEffect(() => {
-    let alive = true;
+    let active = true;
 
-    const load = async () => {
+    const loadDashboard = async () => {
       setLoading(true);
       setError("");
 
       try {
-        // Instructor xem khóa học của chính mình.
-        // Admin và Student giữ API danh sách hiện tại.
-        const courseRequest =
-          user.role === "instructor"
-            ? courseApi.mine({
-                page: 1,
-                limit: 5,
-              })
-            : courseApi.list({
-                page: 1,
-                limit: 5,
-              });
+        let result = { ...initialData };
 
-        const requests = [courseRequest];
+        if (role === "admin") {
+          const [
+            courseResponse,
+            categoryResponse,
+            tagResponse,
+          ] = await Promise.all([
+            courseApi.list({ page: 1, limit: 5 }),
+            categoryApi.list({ page: 1, limit: 1 }),
+            tagApi.list({ page: 1, limit: 1 }),
+          ]);
 
-        // Giữ nguyên điều kiện API danh mục.
-        if (user.role !== "instructor") {
-          requests.push(
-            categoryApi.list({
+          result = {
+            ...initialData,
+            courses: getRows(courseResponse),
+            courseTotal: getTotal(courseResponse),
+            categoryTotal: getTotal(categoryResponse),
+            tagTotal: getTotal(tagResponse),
+          };
+        } else if (role === "instructor") {
+          const [
+            coursesResponse,
+            publishedResponse,
+            draftResponse,
+          ] = await Promise.all([
+            courseApi.mine({ page: 1, limit: 5 }),
+            courseApi.mine({
               page: 1,
               limit: 1,
-            })
-          );
-        }
-
-        // Admin được xem thống kê thẻ khóa học.
-        if (user.role === "admin") {
-          requests.push(
-            tagApi.list({
+              status: "published",
+            }),
+            courseApi.mine({
               page: 1,
               limit: 1,
-            })
-          );
+              status: "draft",
+            }),
+          ]);
+
+          result = {
+            ...initialData,
+            courses: getRows(coursesResponse),
+            courseTotal: getTotal(coursesResponse),
+            publishedTotal: getTotal(publishedResponse),
+            draftTotal: getTotal(draftResponse),
+          };
+        } else {
+          const [
+            enrollmentResponse,
+            activeResponse,
+            discoveryResponse,
+          ] = await Promise.all([
+            enrollmentApi.mine({
+              page: 1,
+              limit: 5,
+            }),
+            enrollmentApi.mine({
+              page: 1,
+              limit: 1,
+              status: "active",
+            }),
+            discoveryApi.list({
+              page: 1,
+              limit: 5,
+            }),
+          ]);
+
+          result = {
+            ...initialData,
+            enrollments: getRows(enrollmentResponse),
+            enrollmentTotal: getTotal(enrollmentResponse),
+            activeEnrollmentTotal: getTotal(activeResponse),
+            courses: getRows(discoveryResponse),
+            courseTotal: getTotal(discoveryResponse),
+          };
         }
 
-        const results = await Promise.all(
-          requests
-        );
-
-        if (!alive) return;
-
-        const courseRes = results[0];
-
-        const categoryRes =
-          user.role !== "instructor"
-            ? results[1]
-            : null;
-
-        const tagRes =
-          user.role === "admin"
-            ? results[2]
-            : null;
-
-        setData({
-          courses:
-            courseRes.data || [],
-
-          courseTotal: getTotal(
-            courseRes,
-            courseRes.data || []
-          ),
-
-          categoryTotal: categoryRes
-            ? getTotal(
-                categoryRes,
-                categoryRes.data || []
-              )
-            : 0,
-
-          tagTotal: tagRes
-            ? getTotal(
-                tagRes,
-                tagRes.data || []
-              )
-            : 0,
-        });
+        if (active) {
+          setData(result);
+        }
       } catch (err) {
-        if (alive) {
+        if (active) {
           setError(
             getErrorMessage(
               err,
-              "Không thể tải dữ liệu tổng quan."
+              "Không thể tải thông tin tổng quan."
             )
           );
         }
       } finally {
-        if (alive) {
+        if (active) {
           setLoading(false);
         }
       }
     };
 
-    load();
+    loadDashboard();
 
     return () => {
-      alive = false;
+      active = false;
     };
-  }, [user.role]);
+  }, [role]);
 
-  // ----------------------------------------------------------
-  // STATS THEO VAI TRÒ
-  // ----------------------------------------------------------
+  // ==========================================================
+  // STATISTICS
+  // ==========================================================
 
   const stats = useMemo(() => {
-    // ADMIN
-    if (user.role === "admin") {
+    if (role === "admin") {
       return [
         {
           label: "Tổng khóa học",
           value: data.courseTotal,
-          note: "Trong hệ thống",
-          icon: "▤",
+          description: "Khóa học trên hệ thống",
+          icon: BookOpen,
         },
         {
           label: "Danh mục",
           value: data.categoryTotal,
-          note: "Dữ liệu phân loại",
-          icon: "▧",
+          description: "Danh mục khóa học",
+          icon: Layers3,
         },
         {
           label: "Thẻ khóa học",
           value: data.tagTotal,
-          note: "Tags đang quản lý",
-          icon: "◇",
+          description: "Thẻ phân loại",
+          icon: Tags,
         },
       ];
     }
 
-    // INSTRUCTOR
-    if (user.role === "instructor") {
-      const publishedCount =
-        data.courses.filter(
-          (course) =>
-            course.status === "published"
-        ).length;
-
-      const draftCount =
-        data.courses.filter(
-          (course) =>
-            course.status === "draft"
-        ).length;
-
+    if (role === "instructor") {
       return [
         {
-          label: "Khóa học của tôi",
+          label: "Tổng khóa học",
           value: data.courseTotal,
-          note: "Tổng số khóa học",
-          icon: "▤",
+          description: "Khóa học của bạn",
+          icon: BookOpen,
         },
         {
           label: "Đã xuất bản",
-          value: publishedCount,
-          note: "Trong 5 khóa học gần nhất",
-          icon: "✓",
+          value: data.publishedTotal,
+          description: "Khóa học đang công khai",
+          icon: CheckCircle2,
         },
         {
           label: "Bản nháp",
-          value: draftCount,
-          note: "Trong 5 khóa học gần nhất",
-          icon: "✎",
+          value: data.draftTotal,
+          description: "Khóa học chưa xuất bản",
+          icon: Clock3,
         },
       ];
     }
 
-    // STUDENT
     return [
       {
-        label: "Khóa học hiện có",
-        value: data.courseTotal,
-        note: "Khóa học đã xuất bản",
-        icon: "▤",
+        label: "Đã đăng ký",
+        value: data.enrollmentTotal,
+        description: "Tổng khóa học đã đăng ký",
+        icon: GraduationCap,
       },
       {
-        label: "Danh mục",
-        value: data.categoryTotal,
-        note: "Chủ đề học tập",
-        icon: "▧",
+        label: "Đang học",
+        value: data.activeEnrollmentTotal,
+        description: "Khóa học đang có quyền học",
+        icon: BookOpenCheck,
+      },
+      {
+        label: "Khóa học công khai",
+        value: data.courseTotal,
+        description: "Khóa học có thể khám phá",
+        icon: Search,
       },
     ];
-  }, [data, user.role]);
-
-  // ----------------------------------------------------------
-  // DISPLAY VALUES
-  // ----------------------------------------------------------
-
-  const greeting = getGreeting(
-    user.role
-  );
-
-  const courseListPath =
-    getCourseListPath(user.role);
+  }, [data, role]);
 
   const displayName =
-    user.fullName?.trim().split(/\s+/).slice(-1)[0] ||
-    "bạn";
+    role === "admin"
+      ? user?.fullName || "Quản trị viên"
+      : user?.fullName
+          ?.trim()
+          .split(/\s+/)
+          .slice(-1)[0] || "bạn";
 
-  // ----------------------------------------------------------
+  const quickLinks = getQuickLinks(role);
+
+  const isStudent = role === "student";
+
+  const recentItems = isStudent
+    ? data.enrollments
+    : data.courses;
+
+  const listPath =
+    role === "admin"
+      ? "/manage-courses"
+      : role === "instructor"
+        ? "/my-courses"
+        : "/my-learning";
+
+  const recentTitle =
+    role === "admin"
+      ? "Khóa học mới nhất"
+      : role === "instructor"
+        ? "Khóa học gần đây"
+        : "Khóa học đã đăng ký gần đây";
+
+  const greeting =
+    role === "admin"
+      ? `Xin chào, ${displayName}!`
+      : role === "instructor"
+        ? `Chào mừng trở lại, ${displayName}!`
+        : `Hôm nay bạn muốn học gì, ${displayName}?`;
+
+  const greetingDescription =
+    role === "admin"
+      ? "Quản lý khóa học, danh mục và các hoạt động của CGNdemy."
+      : role === "instructor"
+        ? "Quản lý khóa học và phát triển nội dung giảng dạy của bạn."
+        : "Tiếp tục những khóa học yêu thích và khám phá kiến thức mới.";
+
+  // ==========================================================
   // RENDER
-  // ----------------------------------------------------------
+  // ==========================================================
 
   return (
     <div
-      className={`dashboard-page ${
-        user.role === "admin"
-          ? "admin-dashboard"
-          : ""
-      }`}
+      className={`cgn-dash cgn-dash-${role}`}
     >
-      {/* ============================================= */}
-      {/* WELCOME BANNER */}
-      {/* ============================================= */}
+      {/* WELCOME */}
 
-      <section className="welcome-banner">
-        <div>
-          <span className="eyebrow">
-            CGNDEMY WORKSPACE
-          </span>
+      <section className="cgn-dash-hero">
+        <div className="cgn-dash-hero-content">
+          <div className="cgn-dash-hero-mark">
+            {role === "admin" ? (
+              <Layers3 size={21} />
+            ) : role === "instructor" ? (
+              <BookOpen size={21} />
+            ) : (
+              <GraduationCap size={21} />
+            )}
+          </div>
 
-          <h1>
-            {greeting}, {displayName}!
-          </h1>
+          <h1>{greeting}</h1>
+          <p>{greetingDescription}</p>
 
-          <p>
-            Quản lý hoạt động học tập và nội dung
-            khóa học của bạn tại một nơi.
-          </p>
+          <Link
+            to={
+              role === "admin"
+                ? "/manage-courses"
+                : role === "instructor"
+                  ? "/courses/new"
+                  : "/courses"
+            }
+            className="cgn-dash-hero-action"
+          >
+            {role === "admin"
+              ? "Quản lý khóa học"
+              : role === "instructor"
+                ? "Tạo khóa học"
+                : "Khám phá khóa học"}
+
+            <ArrowRight size={17} />
+          </Link>
         </div>
-
-        {/* ART */}
 
         <div
-          className="welcome-art"
+          className="cgn-dash-hero-decoration"
           aria-hidden="true"
         >
-          <span className="art-orbit orbit-one" />
-
-          <span className="art-orbit orbit-two" />
-
-          <span className="art-core">
-            C
-          </span>
+          <div className="cgn-dash-hero-circle">
+            {role === "admin" ? (
+              <Layers3 size={58} strokeWidth={1.3} />
+            ) : role === "instructor" ? (
+              <BookOpen size={58} strokeWidth={1.3} />
+            ) : (
+              <GraduationCap size={62} strokeWidth={1.3} />
+            )}
+          </div>
         </div>
-
-        {/* INSTRUCTOR ACTION */}
-
-        {user.role === "instructor" && (
-          <Link
-            to="/courses/new"
-            className="btn welcome-action"
-          >
-            ＋ Tạo khóa học
-          </Link>
-        )}
-
-        {/* STUDENT ACTION */}
-
-        {user.role === "student" && (
-          <Link
-            to="/courses"
-            className="btn welcome-action"
-          >
-            Khám phá khóa học →
-          </Link>
-        )}
       </section>
-
-      {/* ============================================= */}
-      {/* ALERT */}
-      {/* ============================================= */}
 
       <Alert>{error}</Alert>
 
-      {/* ============================================= */}
-      {/* STATS */}
-      {/* ============================================= */}
+      {/* OVERVIEW — TITLE OUTSIDE CARDS */}
 
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">
-            OVERVIEW
-          </span>
-
-          <h2>
-            Tổng quan
-          </h2>
+      <section className="cgn-dash-section">
+        <div className="cgn-dash-section-heading">
+          <h2>Tổng quan</h2>
         </div>
 
-        <span className="muted small">
-          Dữ liệu từ hệ thống
-        </span>
-      </div>
+        <div className="cgn-dash-stats">
+          {stats.map((stat) => {
+            const Icon = stat.icon;
 
-      <div className="stats-grid">
-        {stats.map((stat) => (
-          <article
-            className="stat-card"
-            key={stat.label}
-          >
-            <div className="stat-top">
-              <span>
-                {stat.label}
-              </span>
+            return (
+              <article
+                className="cgn-dash-stat-card"
+                key={stat.label}
+              >
+                <div className="cgn-dash-stat-top">
+                  <span>{stat.label}</span>
+                  <div className="cgn-dash-stat-icon">
+                    <Icon size={21} />
+                  </div>
+                </div>
 
-              <span className="stat-icon">
-                {stat.icon}
-              </span>
-            </div>
+                <strong>
+                  {loading || error
+                    ? "—"
+                    : formatNumber(stat.value)}
+                </strong>
 
-            <strong>
-              {loading
-                ? "—"
-                : stat.value}
-            </strong>
+                <p>{stat.description}</p>
+              </article>
+            );
+          })}
+        </div>
+      </section>
 
-            <small>
-              {stat.note}
-            </small>
-          </article>
-        ))}
-      </div>
+      {/* COURSES — TITLE OUTSIDE WHITE PANEL */}
 
-      {/* ============================================= */}
-      {/* RECENT COURSES */}
-      {/* ============================================= */}
-
-      <section className="dashboard-panel">
-        <div className="panel-heading">
-          <div>
-            <span className="eyebrow">
-              CONTENT
-            </span>
-
-            <h2>
-              {user.role === "instructor"
-                ? "Khóa học gần đây"
-                : "Khóa học mới nhất"}
-            </h2>
-          </div>
+      <section className="cgn-dash-section">
+        <div className="cgn-dash-section-heading">
+          <h2>{recentTitle}</h2>
 
           <Link
-            to={courseListPath}
-            className="text-link"
+            to={listPath}
+            className="cgn-dash-section-link"
           >
             Xem tất cả
-            <span>→</span>
+            <ArrowRight size={16} />
           </Link>
         </div>
 
-        {/* LOADING */}
-
-        {loading ? (
-          <div className="skeleton-list">
-            <i />
-            <i />
-            <i />
-          </div>
-        ) : data.courses.length === 0 ? (
-          // EMPTY STATE
-          <div className="empty-state">
-            <div className="empty-icon">
-              ▤
+        <div className="cgn-dash-panel">
+          {loading ? (
+            <div className="cgn-dash-loading">
+              <RefreshCw
+                className="cgn-dash-spin"
+                size={22}
+              />
+              <span>Đang tải khóa học...</span>
             </div>
+          ) : error ? (
+            <div className="cgn-dash-empty">
+              <AlertCircle size={28} />
+              <h3>Không thể tải khóa học</h3>
+              <p>Vui lòng thử lại sau.</p>
+            </div>
+          ) : recentItems.length === 0 ? (
+            <EmptyCourses role={role} />
+          ) : (
+            <div className="cgn-dash-course-list">
+              {recentItems.map((item) => {
+                const course = isStudent
+                  ? item.course
+                  : item;
 
-            <strong>
-              Chưa có khóa học nào
-            </strong>
+                const courseId = getCourseId(course);
 
-            <p>
-              {user.role === "instructor"
-                ? "Bắt đầu bằng cách tạo khóa học đầu tiên của bạn."
-                : "Hiện chưa có khóa học phù hợp để hiển thị."}
-            </p>
+                if (!courseId) return null;
 
-            {user.role === "instructor" && (
-              <Link
-                className="btn btn-primary"
-                to="/courses/new"
-              >
-                Tạo khóa học
-              </Link>
-            )}
-          </div>
-        ) : (
-          // COURSE LIST
-          <div className="dashboard-course-list">
-            {data.courses.map((course) => (
-              <Link
-                to={`/courses/${course._id}`}
-                className="dashboard-course-row"
-                key={course._id}
-              >
-                {/* COVER */}
+                const status = isStudent
+                  ? item.status
+                  : course.status;
 
-                <div className="mini-course-cover">
-                  {course.coverImageUrl ? (
-                    <img
-                      src={course.coverImageUrl}
-                      alt=""
-                    />
-                  ) : (
-                    <span>
-                      {course.title?.charAt(0)}
-                    </span>
-                  )}
-                </div>
+                const statusLabel = isStudent
+                  ? status === "active"
+                    ? "Đang học"
+                    : status === "refunded"
+                      ? "Đã hoàn tiền"
+                      : "Đã thu hồi"
+                  : COURSE_STATUS_LABELS[status] ||
+                    status;
 
-                {/* COURSE INFO */}
+                const to = isStudent
+                  ? status === "active"
+                    ? `/learn/${courseId}`
+                    : `/courses/${courseId}`
+                  : getCourseRoute(role, courseId);
 
-                <div className="dashboard-course-info">
-                  <strong>
-                    {course.title}
-                  </strong>
-
-                  <small>
-                    {course.category?.name ||
-                      "Chưa phân loại"}
-                  </small>
-                </div>
-
-                {/* STATUS */}
-
-                <span
-                  className={`badge status-${course.status}`}
-                >
-                  {COURSE_STATUS_LABELS[
-                    course.status
-                  ] || course.status}
-                </span>
-
-                {/* PRICE */}
-
-                <strong className="course-row-price">
-                  {formatPrice(course.price)}
-                </strong>
-
-                <span className="row-arrow">
-                  →
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
+                return (
+                  <CourseRow
+                    key={
+                      (isStudent
+                        ? item._id || item.id
+                        : courseId) || courseId
+                    }
+                    course={course}
+                    to={to}
+                    status={status}
+                    statusLabel={statusLabel}
+                    showPrice={!isStudent}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
       </section>
 
-      {/* ============================================= */}
-      {/* QUICK LINKS */}
-      {/* ============================================= */}
+      {/* STUDENT DISCOVERY */}
 
-      <section className="quick-links">
-        <div>
-          <span className="eyebrow">
-            SHORTCUTS
-          </span>
+      {isStudent &&
+        !loading &&
+        !error &&
+        data.courses.length > 0 && (
+          <section className="cgn-dash-section">
+            <div className="cgn-dash-section-heading">
+              <h2>Khám phá khóa học</h2>
 
-          <h2>
-            Truy cập nhanh
-          </h2>
+              <Link
+                to="/courses"
+                className="cgn-dash-section-link"
+              >
+                Xem tất cả
+                <ArrowRight size={16} />
+              </Link>
+            </div>
+
+            <div className="cgn-dash-panel">
+              <div className="cgn-dash-course-list">
+                {data.courses.map((course) => {
+                  const courseId = getCourseId(course);
+
+                  if (!courseId) return null;
+
+                  return (
+                    <CourseRow
+                      key={courseId}
+                      course={course}
+                      to={`/courses/${courseId}`}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+      {/* QUICK ACCESS — TITLE OUTSIDE CARDS */}
+
+      <section className="cgn-dash-section">
+        <div className="cgn-dash-section-heading">
+          <h2>Truy cập nhanh</h2>
         </div>
 
-        <div className="quick-link-grid">
-          {(
-            user.role === "admin"
-              ? [
-                  {
-                    to: "/manage-courses",
-                    title: "Quản lý khóa học",
-                    desc: "Theo dõi và quản trị nội dung",
-                    icon: "▤",
-                  },
-                  {
-                    to: "/categories",
-                    title: "Danh mục",
-                    desc: "Tổ chức chủ đề khóa học",
-                    icon: "▧",
-                  },
-                  {
-                    to: "/tags",
-                    title: "Thẻ khóa học",
-                    desc: "Quản lý tag và phân loại",
-                    icon: "◇",
-                  },
-                ]
-              : user.role === "instructor"
-                ? [
-                    {
-                      to: "/my-courses",
-                      title: "Khóa học của tôi",
-                      desc: "Quản lý nội dung giảng dạy",
-                      icon: "▤",
-                    },
-                    {
-                      to: "/courses/new",
-                      title: "Tạo khóa học",
-                      desc: "Xây dựng khóa học mới",
-                      icon: "＋",
-                    },
-                    {
-                      to: "/profile",
-                      title: "Hồ sơ cá nhân",
-                      desc: "Thông tin tài khoản",
-                      icon: "◉",
-                    },
-                  ]
-                : [
-                    {
-                      to: "/courses",
-                      title: "Khám phá khóa học",
-                      desc: "Tìm nội dung muốn học",
-                      icon: "▤",
-                    },
-                    {
-                      to: "/categories",
-                      title: "Danh mục",
-                      desc: "Khám phá theo chủ đề",
-                      icon: "▧",
-                    },
-                    {
-                      to: "/profile",
-                      title: "Tài khoản",
-                      desc: "Thông tin cá nhân",
-                      icon: "◉",
-                    },
-                  ]
-          ).map((item) => (
-            <Link
-              to={item.to}
-              className="quick-link-card"
-              key={item.to}
-            >
-              <span className="quick-icon">
-                {item.icon}
-              </span>
+        <div className="cgn-dash-quick-grid">
+          {quickLinks.map((item) => {
+            const Icon = item.icon;
 
-              <span>
-                <strong>
-                  {item.title}
-                </strong>
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="cgn-dash-quick-card"
+              >
+                <div className="cgn-dash-quick-icon">
+                  <Icon size={22} />
+                </div>
 
-                <small>
-                  {item.desc}
-                </small>
-              </span>
+                <div className="cgn-dash-quick-content">
+                  <strong>{item.title}</strong>
+                  <span>{item.description}</span>
+                </div>
 
-              <b>↗</b>
-            </Link>
-          ))}
+                <ArrowRight
+                  size={17}
+                  className="cgn-dash-quick-arrow"
+                />
+              </Link>
+            );
+          })}
         </div>
       </section>
     </div>

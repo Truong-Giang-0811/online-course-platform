@@ -138,7 +138,14 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
           <p className="muted small">MP4, MOV, WEBM, M4V hoặc MKV · tối đa {MAX_VIDEO_MB}MB. Video sẽ được tải lên Cloudinary ngay sau khi chọn.</p>
           {videoFileName && <p className="small">Tệp video: {videoFileName}</p>}
           {uploadingVideo && <p className="muted small">Đang upload video: {uploadProgress}%</p>}
-          {form.videoUrl && form.videoProvider === "cloudinary" && !uploadingVideo && <p className="small">✓ Video đã được upload. <a href={form.videoUrl} target="_blank" rel="noreferrer">Mở video</a></p>}
+          {form.videoUrl &&
+            form.videoProvider === "cloudinary" &&
+            !uploadingVideo && (
+              <p className="small">
+                Video đã được tải lên thành công.
+                Bạn có thể xem trước ngay bên dưới.
+              </p>
+            )}
         </div>
       ) : (
         <label>

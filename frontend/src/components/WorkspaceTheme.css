@@ -1,0 +1,896 @@
+
+/* ============================================================
+   CGNDEMY — WORKSPACE VISUAL THEME
+   Student / Instructor
+   Không ảnh hưởng Admin và trang công khai
+   ============================================================ */
+
+/* ============================================================
+   1. DESIGN TOKENS THEO VAI TRÒ
+   ============================================================ */
+
+.app-shell.role-student {
+  --primary: #147b75;
+  --primary-hover: #0d605c;
+  --ring: #6bc5b4;
+
+  --ws-sidebar: #162f3b;
+  --ws-sidebar-end: #1d4650;
+  --ws-accent: #147b75;
+  --ws-accent-hover: #0d605c;
+  --ws-accent-soft: #e5f6f2;
+  --ws-accent-text: #0d6965;
+  --ws-accent-border: #bce5db;
+
+  --ws-text: #203b43;
+  --ws-muted: #72858b;
+  --ws-border: #e3eeed;
+  --ws-surface: #ffffff;
+  --ws-background: #f5faf9;
+}
+
+.app-shell.role-instructor {
+  --primary: #16835b;
+  --primary-hover: #0d6948;
+  --ring: #72cfa6;
+
+  --ws-sidebar: #123d35;
+  --ws-sidebar-end: #1b5544;
+  --ws-accent: #16835b;
+  --ws-accent-hover: #0d6948;
+  --ws-accent-soft: #e7f7ed;
+  --ws-accent-text: #11724d;
+  --ws-accent-border: #c3e7d1;
+
+  --ws-text: #263d34;
+  --ws-muted: #798a80;
+  --ws-border: #e3ece5;
+  --ws-surface: #ffffff;
+  --ws-background: #f7faf7;
+}
+
+/* ============================================================
+   2. WORKSPACE BACKGROUND
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor) {
+  color: var(--ws-text);
+  background: var(--ws-background);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.main-column {
+  background: var(--ws-background);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.page-content {
+  background:
+    radial-gradient(
+      ellipse at 80% 0%,
+      color-mix(
+        in srgb,
+        var(--ws-accent) 5%,
+        transparent
+      ),
+      transparent 45%
+    ),
+    var(--ws-background);
+}
+
+/* ============================================================
+   3. SIDEBAR — HIỆN ĐẠI HƠN
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar {
+  background: linear-gradient(
+    165deg,
+    var(--ws-sidebar) 0%,
+    var(--ws-sidebar-end) 100%
+  );
+
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+
+  box-shadow:
+    6px 0 28px rgba(16, 43, 42, 0.07);
+}
+
+/* BRAND */
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-brand {
+  padding-bottom: 30px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar .brand-mark {
+  width: 38px;
+  height: 38px;
+
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+
+  background: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.08);
+}
+
+/* WORKSPACE LABEL */
+
+.app-shell:is(.role-student, .role-instructor)
+.workspace-label {
+  margin-bottom: 3px;
+  color: rgba(255, 255, 255, 0.49);
+  font-size: 10px;
+  letter-spacing: 1.4px;
+}
+
+/* NAV LINKS */
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-nav {
+  gap: 5px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-link {
+  position: relative;
+  min-height: 45px;
+  padding: 11px 13px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+
+  background: transparent;
+  color: rgba(235, 249, 245, 0.70);
+
+  font-size: 13px;
+  font-weight: 600;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-link:hover {
+  background: rgba(255, 255, 255, 0.075);
+  color: #ffffff;
+  transform: translateX(2px);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-link.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.12);
+
+  box-shadow:
+    inset 3px 0 0 #96dfc4,
+    0 4px 12px rgba(0, 0, 0, 0.055);
+
+  font-weight: 800;
+}
+
+/* ICONS */
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-icon {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 25px;
+  width: 25px;
+  height: 25px;
+
+  border-radius: 7px;
+
+  color: rgba(223, 247, 239, 0.72);
+  font-size: 17px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-link.active .sidebar-icon {
+  color: #a9f2d4;
+}
+
+/* SIDEBAR HELP */
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-help {
+  padding: 14px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+
+  background: rgba(255, 255, 255, 0.055);
+  color: #ffffff;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-help strong {
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-help small {
+  color: rgba(255, 255, 255, 0.57);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.help-icon {
+  background: rgba(151, 232, 194, 0.14);
+  color: #a9ebce;
+}
+
+/* LOGOUT */
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-logout {
+  margin-top: 3px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9px;
+
+  color: rgba(255, 255, 255, 0.70);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.sidebar-logout:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+/* ============================================================
+   4. TOPBAR
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.app-topbar {
+  background: rgba(255, 255, 255, 0.95);
+  border-bottom: 1px solid var(--ws-border);
+  box-shadow: 0 2px 15px rgba(25, 72, 61, 0.025);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.breadcrumb strong {
+  color: var(--ws-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.topbar-avatar {
+  background: var(--ws-accent-soft);
+  color: var(--ws-accent-text);
+  border: 1px solid var(--ws-accent-border);
+
+  font-weight: 900;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.topbar-user-info strong {
+  color: var(--ws-text);
+}
+
+/* ============================================================
+   5. BUTTONS — LOẠI BỎ MÀU TÍM CŨ
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.btn-primary {
+  background: var(--ws-accent);
+  border-color: var(--ws-accent);
+  color: #ffffff;
+
+  box-shadow: 0 5px 14px
+    color-mix(
+      in srgb,
+      var(--ws-accent) 17%,
+      transparent
+    );
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.btn-primary:hover:not(:disabled) {
+  background: var(--ws-accent-hover);
+  border-color: var(--ws-accent-hover);
+  color: #ffffff;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.btn:not(.btn-primary):not(.btn-danger):hover:not(:disabled) {
+  border-color: var(--ws-accent-border);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+a:not(.sidebar-link):not(.sidebar-brand) {
+  --primary: var(--ws-accent);
+}
+
+/* ============================================================
+   6. DASHBOARD TOKENS
+   ============================================================ */
+
+.app-shell.role-student .dashboard-page {
+  --dash-primary: #147b75;
+  --dash-primary-dark: #0d605c;
+  --dash-light: #e5f6f2;
+  --dash-text: #203b43;
+  --dash-muted: #72858b;
+  --dash-border: #e3eeed;
+}
+
+.app-shell.role-instructor .dashboard-page {
+  --dash-primary: #16835b;
+  --dash-primary-dark: #0d6948;
+  --dash-light: #e7f7ed;
+  --dash-text: #263d34;
+  --dash-muted: #798a80;
+  --dash-border: #e3ece5;
+}
+
+/* ============================================================
+   7. STUDENT WELCOME BANNER
+   ============================================================ */
+
+.app-shell.role-student
+.dashboard-page .welcome-banner {
+  min-height: 194px;
+  padding: 30px 35px;
+
+  border: 1px solid #254d53;
+  border-radius: 19px;
+
+  background:
+    radial-gradient(
+      circle at 79% 45%,
+      rgba(95, 191, 175, 0.17),
+      transparent 32%
+    ),
+    linear-gradient(
+      112deg,
+      #162f3b 0%,
+      #1d4650 56%,
+      #21665c 100%
+    );
+
+  box-shadow: 0 12px 28px rgba(24, 62, 66, 0.11);
+}
+
+.app-shell.role-student
+.dashboard-page .welcome-banner .eyebrow {
+  color: #98dfcf;
+}
+
+.app-shell.role-student
+.dashboard-page .welcome-banner h1 {
+  color: #ffffff;
+}
+
+.app-shell.role-student
+.dashboard-page .welcome-banner p {
+  color: #cae4df;
+}
+
+/* ============================================================
+   8. INSTRUCTOR WELCOME BANNER
+   ============================================================ */
+
+.app-shell.role-instructor
+.dashboard-page .welcome-banner {
+  min-height: 194px;
+  padding: 30px 35px;
+
+  border: 1px solid #215846;
+  border-radius: 19px;
+
+  background:
+    radial-gradient(
+      circle at 78% 40%,
+      rgba(132, 221, 163, 0.16),
+      transparent 33%
+    ),
+    linear-gradient(
+      112deg,
+      #123d35 0%,
+      #17604b 60%,
+      #25845f 100%
+    );
+
+  box-shadow: 0 12px 28px rgba(16, 78, 49, 0.11);
+}
+
+.app-shell.role-instructor
+.dashboard-page .welcome-banner .eyebrow {
+  color: #a4e9c3;
+}
+
+.app-shell.role-instructor
+.dashboard-page .welcome-banner h1 {
+  color: #ffffff;
+}
+
+.app-shell.role-instructor
+.dashboard-page .welcome-banner p {
+  color: #d6eee0;
+}
+
+/* ============================================================
+   9. BANNER BUTTON & DECORATION
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .welcome-action {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: 3;
+
+  flex-shrink: 0;
+  margin-left: auto;
+
+  padding: 12px 18px;
+  min-height: 43px;
+
+  border: none;
+  border-radius: 11px;
+
+  background: #ffffff;
+  color: var(--ws-accent-text);
+
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.09);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .welcome-action:hover {
+  background: #eafaf3;
+  color: var(--ws-accent-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .welcome-art {
+  right: 150px;
+  width: 170px;
+  height: 170px;
+  opacity: 0.4;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .art-core {
+  width: 73px;
+  height: 73px;
+
+  border-radius: 20px;
+  background: rgba(136, 221, 188, 0.22);
+  box-shadow: none;
+}
+
+/* ============================================================
+   10. STAT CARDS
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .stat-card {
+  position: relative;
+  overflow: hidden;
+
+  min-height: 145px;
+  padding: 22px 23px;
+
+  border: 1px solid var(--ws-border);
+  border-radius: 17px;
+
+  background: var(--ws-surface);
+
+  box-shadow:
+    0 5px 20px rgba(28, 72, 61, 0.035);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .stat-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 23px;
+  right: 23px;
+  height: 3px;
+
+  background: linear-gradient(
+    90deg,
+    var(--ws-accent),
+    transparent 90%
+  );
+
+  opacity: 0.7;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .stat-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--ws-accent-border);
+
+  box-shadow: 0 12px 25px rgba(28, 72, 61, 0.07);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .stat-icon {
+  width: 41px;
+  height: 41px;
+  border-radius: 12px;
+
+  background: var(--ws-accent-soft);
+  color: var(--ws-accent-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .stat-card > strong {
+  color: var(--ws-text);
+  font-size: 32px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .stat-card > small {
+  color: var(--ws-muted);
+}
+
+/* ============================================================
+   11. PANELS
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .dashboard-panel {
+  padding: 25px;
+
+  border: 1px solid var(--ws-border);
+  border-radius: 18px;
+
+  background: var(--ws-surface);
+
+  box-shadow: 0 6px 24px rgba(26, 69, 60, 0.035);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .section-heading h2,
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .panel-heading h2,
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-links h2 {
+  color: var(--ws-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .section-heading .eyebrow,
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .panel-heading .eyebrow,
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-links .eyebrow {
+  color: var(--ws-accent-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .text-link {
+  color: var(--ws-accent-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .text-link:hover {
+  color: var(--ws-accent-hover);
+}
+
+/* ============================================================
+   12. COURSE LIST — REFINED
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .dashboard-course-row {
+  gap: 16px;
+  padding: 15px 9px;
+
+  border-bottom: 1px solid var(--ws-border);
+  border-radius: 9px;
+
+  transition:
+    background 0.18s ease,
+    transform 0.18s ease;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .dashboard-course-row:hover {
+  background: var(--ws-accent-soft);
+  transform: translateX(2px);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .mini-course-cover {
+  flex: 0 0 81px;
+  width: 81px;
+  height: 57px;
+
+  border-radius: 11px;
+
+  background: linear-gradient(
+    135deg,
+    var(--ws-accent-soft),
+    #d4ece4
+  );
+
+  color: var(--ws-accent-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .dashboard-course-info strong {
+  color: var(--ws-text);
+  font-size: 13px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .dashboard-course-info small {
+  color: var(--ws-muted);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .course-row-price {
+  color: var(--ws-text);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .row-arrow {
+  color: var(--ws-accent);
+}
+
+/* ============================================================
+   13. EMPTY STATE
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .empty-state {
+  min-height: 230px;
+  padding: 28px 20px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .empty-icon {
+  width: 60px;
+  height: 60px;
+  margin-bottom: 4px;
+
+  border-radius: 18px;
+
+  background: var(--ws-accent-soft);
+  color: var(--ws-accent-text);
+  font-size: 28px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .empty-state strong {
+  color: var(--ws-text);
+  font-size: 16px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .empty-state p {
+  color: var(--ws-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .empty-state .btn-primary {
+  margin-top: 8px;
+  padding: 11px 18px;
+  border-radius: 10px;
+  background: var(--ws-accent);
+  color: #ffffff;
+}
+
+/* ============================================================
+   14. QUICK LINKS
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-grid {
+  gap: 16px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-card {
+  position: relative;
+  overflow: hidden;
+
+  min-height: 100px;
+  padding: 19px;
+
+  border: 1px solid var(--ws-border);
+  border-radius: 15px;
+
+  background: var(--ws-surface);
+
+  box-shadow: 0 5px 18px rgba(28, 72, 61, 0.025);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-card:hover {
+  border-color: var(--ws-accent-border);
+  background: #fbfefd;
+
+  box-shadow: 0 10px 24px rgba(28, 72, 61, 0.07);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-icon {
+  flex: 0 0 45px;
+  width: 45px;
+  height: 45px;
+
+  border-radius: 13px;
+
+  background: var(--ws-accent-soft);
+  color: var(--ws-accent-text);
+
+  font-size: 22px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-card strong {
+  color: var(--ws-text);
+  font-size: 13px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-card small {
+  color: var(--ws-muted);
+  font-size: 11px;
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-card > b {
+  color: var(--ws-accent);
+}
+
+/* ============================================================
+   15. NON-DASHBOARD INTERACTIVE ELEMENTS
+   ============================================================ */
+
+.app-shell:is(.role-student, .role-instructor)
+input:focus,
+.app-shell:is(.role-student, .role-instructor)
+select:focus,
+.app-shell:is(.role-student, .role-instructor)
+textarea:focus {
+  border-color: var(--ws-accent);
+  box-shadow: 0 0 0 3px
+    color-mix(
+      in srgb,
+      var(--ws-accent) 12%,
+      transparent
+    );
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.pagination button:hover:not(:disabled) {
+  border-color: var(--ws-accent);
+}
+
+.app-shell:is(.role-student, .role-instructor)
+.text-link {
+  color: var(--ws-accent);
+}
+
+/* ============================================================
+   16. DARK MODE
+   ============================================================ */
+
+.dark .app-shell:is(.role-student, .role-instructor) {
+  --ws-surface: var(--card);
+  --ws-background: var(--background);
+  --ws-text: var(--foreground);
+  --ws-muted: var(--muted-foreground);
+  --ws-border: var(--border);
+}
+
+.dark .app-shell:is(.role-student, .role-instructor)
+.app-topbar {
+  background: var(--card);
+  border-color: var(--border);
+}
+
+.dark .app-shell:is(.role-student, .role-instructor)
+.dashboard-page .stat-card,
+.dark .app-shell:is(.role-student, .role-instructor)
+.dashboard-page .dashboard-panel,
+.dark .app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-card {
+  background: var(--card);
+  border-color: var(--border);
+}
+
+.dark .app-shell:is(.role-student, .role-instructor)
+.dashboard-page .quick-link-card:hover {
+  background: var(--muted);
+}
+
+.dark .app-shell:is(.role-student, .role-instructor)
+.dashboard-page .dashboard-course-row:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ============================================================
+   17. RESPONSIVE
+   ============================================================ */
+
+@media (max-width: 1000px) {
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .welcome-art {
+    right: 75px;
+    opacity: 0.23;
+  }
+}
+
+@media (max-width: 760px) {
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .welcome-banner {
+    padding: 25px 22px;
+    min-height: 0;
+  }
+
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .welcome-art {
+    right: -35px;
+    opacity: 0.13;
+  }
+
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .welcome-action {
+    align-self: flex-start;
+    margin-left: 0;
+  }
+
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .stat-card {
+    padding: 18px;
+    min-height: 125px;
+  }
+
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .dashboard-panel {
+    padding: 18px;
+  }
+
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .quick-link-card {
+    min-height: 88px;
+    padding: 15px;
+  }
+}
+
+@media (max-width: 520px) {
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .mini-course-cover {
+    flex-basis: 60px;
+    width: 60px;
+    height: 48px;
+  }
+
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-page .dashboard-course-row {
+    gap: 10px;
+    padding: 12px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell:is(.role-student, .role-instructor)
+  .sidebar-link,
+  .app-shell:is(.role-student, .role-instructor)
+  .dashboard-course-row,
+  .app-shell:is(.role-student, .role-instructor)
+  .quick-link-card {
+    transition: none;
+    transform: none;
+  }
+}

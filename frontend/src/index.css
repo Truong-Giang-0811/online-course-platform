@@ -232,3 +232,488 @@ button:disabled { cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ============================================================
+   CGNDEMY — SIDEBAR THEMES BY ROLE
+   Admin      : Purple
+   Instructor : Green
+   Student    : Dark Green
+   ============================================================ */
+
+/* ============================================================
+   1. ROLE COLORS
+   ============================================================ */
+
+.app-shell.role-admin {
+  --sidebar-bg: #5148bf;
+  --sidebar-bg-end: #6b62de;
+  --sidebar-theme-accent: #635bdb;
+  --sidebar-avatar-bg: #eeedff;
+}
+
+.app-shell.role-instructor {
+  --sidebar-bg: #075e41;
+  --sidebar-bg-end: #098258;
+  --sidebar-theme-accent: #087b51;
+  --sidebar-avatar-bg: #e1f5e9;
+}
+
+.app-shell.role-student {
+  --sidebar-bg: #143c32;
+  --sidebar-bg-end: #205b47;
+  --sidebar-theme-accent: #143c32;
+  --sidebar-avatar-bg: #e5f2ec;
+}
+
+/* ============================================================
+   2. SHARED SIDEBAR VARIABLES
+   ============================================================ */
+
+.app-shell.role-admin,
+.app-shell.role-instructor,
+.app-shell.role-student {
+  --sidebar-active: rgba(255, 255, 255, 0.22);
+  --sidebar-hover: rgba(255, 255, 255, 0.13);
+  --sidebar-icon-bg: rgba(255, 255, 255, 0.17);
+  --sidebar-separator: rgba(255, 255, 255, 0.2);
+}
+
+/* ============================================================
+   3. SIDEBAR BACKGROUND
+   ============================================================ */
+
+.app-shell.role-admin .sidebar,
+.app-shell.role-instructor .sidebar,
+.app-shell.role-student .sidebar {
+  background: linear-gradient(
+    165deg,
+    var(--sidebar-bg),
+    var(--sidebar-bg-end)
+  );
+
+  border-right: 1px solid var(--sidebar-separator);
+  color: #ffffff;
+}
+
+/* ============================================================
+   4. BRAND / LOGO
+   ============================================================ */
+
+.app-shell .sidebar .sidebar-brand,
+.app-shell .sidebar .sidebar-brand > span,
+.app-shell .sidebar .sidebar-brand > span > span {
+  color: #ffffff;
+}
+
+.app-shell .sidebar .brand-mark {
+  display: inline-grid;
+  place-items: center;
+
+  background: rgba(255, 255, 255, 0.19);
+  border: 1px solid rgba(255, 255, 255, 0.27);
+
+  color: #ffffff;
+  box-shadow: none;
+}
+
+/* ============================================================
+   5. WORKSPACE LABEL
+   ============================================================ */
+
+.app-shell .sidebar .workspace-label {
+  color: rgba(255, 255, 255, 0.61);
+}
+
+/* ============================================================
+   6. SIDEBAR MENU ITEMS
+   ============================================================ */
+
+.app-shell .sidebar .sidebar-link {
+  color: rgba(255, 255, 255, 0.79);
+}
+
+.app-shell .sidebar .sidebar-link:hover {
+  color: #ffffff;
+  background: var(--sidebar-hover);
+}
+
+.app-shell .sidebar .sidebar-link.active,
+.dark .app-shell .sidebar .sidebar-link.active {
+  color: #ffffff;
+  background: var(--sidebar-active);
+  font-weight: 800;
+}
+
+.app-shell .sidebar .sidebar-icon {
+  color: inherit;
+}
+
+/* ============================================================
+   7. HELP CARD
+   ============================================================ */
+
+.app-shell .sidebar .sidebar-help {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--sidebar-separator);
+  color: #ffffff;
+}
+
+.app-shell .sidebar .sidebar-help strong {
+  color: #ffffff;
+}
+
+.app-shell .sidebar .sidebar-help small {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.app-shell .sidebar .help-icon {
+  background: var(--sidebar-icon-bg);
+  color: #ffffff;
+}
+
+/* ============================================================
+   8. LOGOUT BUTTON
+   ============================================================ */
+
+.app-shell .sidebar .sidebar-logout {
+  border-top: 1px solid var(--sidebar-separator);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.app-shell .sidebar .sidebar-logout:hover:not(:disabled) {
+  background: var(--sidebar-hover);
+  color: #ffffff;
+  border-radius: 9px;
+}
+
+/* ============================================================
+   9. TOPBAR AVATAR
+   ============================================================ */
+
+.app-shell .topbar-avatar {
+  background: var(--sidebar-avatar-bg);
+  color: var(--sidebar-theme-accent);
+}
+
+/* ============================================================
+   10. DARK MODE
+   ============================================================ */
+
+.dark .app-shell.role-admin .sidebar,
+.dark .app-shell.role-instructor .sidebar,
+.dark .app-shell.role-student .sidebar {
+  background: linear-gradient(
+    165deg,
+    var(--sidebar-bg),
+    var(--sidebar-bg-end)
+  );
+
+  border-color: var(--sidebar-separator);
+  color: #ffffff;
+}
+
+.dark .app-shell .sidebar .sidebar-link {
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.dark .app-shell .sidebar .sidebar-link:hover {
+  background: var(--sidebar-hover);
+  color: #ffffff;
+}
+
+.dark .app-shell .sidebar .sidebar-link.active {
+  background: var(--sidebar-active);
+  color: #ffffff;
+}
+
+.dark .app-shell .sidebar .sidebar-brand,
+.dark .app-shell .sidebar .sidebar-brand > span,
+.dark .app-shell .sidebar .sidebar-brand > span > span {
+  color: #ffffff;
+}
+
+/* ============================================================
+   11. ACCESSIBILITY
+   ============================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .sidebar .sidebar-link {
+    transition: none;
+  }
+}
+
+/* ============================================================
+   CGNDEMY — ADMIN THEME REFINEMENT
+   Chỉ áp dụng cho Admin
+   ============================================================ */
+
+/* 1. Sidebar tím than dịu hơn */
+
+.app-shell.role-admin {
+  --sidebar-bg: #292841;
+  --sidebar-bg-end: #34314f;
+  --sidebar-theme-accent: #7668d9;
+  --sidebar-avatar-bg: #efedfc;
+
+  --sidebar-active: rgba(157, 145, 249, 0.22);
+  --sidebar-hover: rgba(255, 255, 255, 0.075);
+  --sidebar-icon-bg: rgba(157, 145, 249, 0.20);
+  --sidebar-separator: rgba(255, 255, 255, 0.10);
+}
+
+.app-shell.role-admin .sidebar {
+  background: linear-gradient(
+    180deg,
+    #292841 0%,
+    #302d49 100%
+  );
+  border-right: 1px solid #383552;
+}
+
+/* Logo */
+
+.app-shell.role-admin .sidebar .brand-mark {
+  background: #7668d9;
+  border-color: #8e83e7;
+  border-radius: 11px;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.12);
+}
+
+/* Nhãn menu */
+
+.app-shell.role-admin .workspace-label {
+  color: #aaa6c7;
+}
+
+/* Các mục menu */
+
+.app-shell.role-admin .sidebar-link {
+  color: #c4c1d9;
+  border: 1px solid transparent;
+}
+
+.app-shell.role-admin .sidebar-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.075);
+}
+
+.app-shell.role-admin .sidebar-link.active {
+  background: rgba(138, 125, 235, 0.22);
+  border-color: rgba(173, 162, 255, 0.12);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #aa9aff;
+}
+
+.app-shell.role-admin .sidebar-link.active .sidebar-icon {
+  color: #c9c0ff;
+}
+
+/* Hỗ trợ */
+
+.app-shell.role-admin .sidebar-help {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.app-shell.role-admin .sidebar-help .help-icon {
+  background: rgba(138, 125, 235, 0.23);
+  color: #d8d1ff;
+}
+
+/* Nút đăng xuất */
+
+.app-shell.role-admin .sidebar-logout {
+  color: #c4c1d9;
+}
+
+.app-shell.role-admin .sidebar-logout:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.075);
+}
+
+/* 2. Banner Admin đồng bộ với Sidebar */
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-banner {
+  min-height: 185px;
+  padding: 28px 34px;
+  border: 1px solid #494469;
+  border-radius: 17px;
+
+  background: linear-gradient(
+    112deg,
+    #302d4e 0%,
+    #443d70 58%,
+    #584e91 100%
+  );
+
+  box-shadow: 0 10px 26px rgba(42, 38, 80, 0.10);
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-banner h1 {
+  color: #ffffff;
+  font-size: clamp(24px, 2.2vw, 30px);
+  letter-spacing: -0.6px;
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-banner p {
+  color: #d9d6ec;
+  font-size: 13px;
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-banner .eyebrow {
+  color: #bbb1ff;
+}
+
+/* Giảm sự chú ý của hình trang trí */
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-art {
+  right: 150px;
+  width: 155px;
+  height: 155px;
+  opacity: 0.35;
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-art .art-core {
+  width: 68px;
+  height: 68px;
+  border-radius: 18px;
+  background: #7668d9;
+  font-size: 32px;
+  box-shadow: none;
+}
+
+/* Nút hành động */
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-action {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  margin-left: auto;
+  flex-shrink: 0;
+
+  background: #ffffff;
+  border: 1px solid #ffffff;
+  color: #484174;
+  box-shadow: none;
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.welcome-action:hover {
+  background: #f1eeff;
+  border-color: #f1eeff;
+}
+
+/* 3. Nền và thống kê */
+
+.app-shell.role-admin .page-content {
+  background: #f8f8fc;
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard {
+  --dash-primary: #7668d9;
+  --dash-light: #f1effe;
+  --dash-border: #ebe9f3;
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.stat-card {
+  background: #ffffff;
+  border: 1px solid #ebe9f3;
+  box-shadow: 0 5px 18px rgba(42, 38, 80, 0.035);
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.stat-icon {
+  background: #f1effe;
+  color: #7668d9;
+}
+
+/* 4. Card danh sách và truy cập nhanh */
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.dashboard-panel,
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.quick-link-card {
+  background: #ffffff;
+  border-color: #ebe9f3;
+  box-shadow: 0 5px 18px rgba(42, 38, 80, 0.025);
+}
+
+.app-shell.role-admin
+.dashboard-page.admin-dashboard
+.quick-link-card:hover {
+  border-color: #c8c1f2;
+  box-shadow: 0 8px 20px rgba(79, 67, 151, 0.07);
+}
+
+/* 5. Responsive */
+
+@media (max-width: 850px) {
+  .app-shell.role-admin
+  .dashboard-page.admin-dashboard
+  .welcome-art {
+    right: 65px;
+    opacity: 0.18;
+  }
+}
+
+@media (max-width: 680px) {
+  .app-shell.role-admin
+  .dashboard-page.admin-dashboard
+  .welcome-banner {
+    padding: 25px 22px;
+    min-height: 0;
+  }
+
+  .app-shell.role-admin
+  .dashboard-page.admin-dashboard
+  .welcome-art {
+    right: -20px;
+    opacity: 0.12;
+  }
+
+  .app-shell.role-admin
+  .dashboard-page.admin-dashboard
+  .welcome-action {
+    margin-left: 0;
+  }
+}
+
+/* 6. Dark mode */
+
+.dark .app-shell.role-admin .page-content {
+  background: var(--background);
+}
+
+.dark .app-shell.role-admin
+.dashboard-page.admin-dashboard
+.stat-card,
+.dark .app-shell.role-admin
+.dashboard-page.admin-dashboard
+.dashboard-panel,
+.dark .app-shell.role-admin
+.dashboard-page.admin-dashboard
+.quick-link-card {
+  background: var(--card);
+  border-color: var(--border);
+}

@@ -1,7 +1,11 @@
+
 import express from "express";
 import dotenv from "dotenv";
+
 import connectDB from "./libs/db.js";
+
 import authRoutes from "./routes/auth.routes.js";
+import profileRoutes from "./routes/profile.routes.js";
 import courseRoutes from "./routes/course.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import uploadRoutes from "./routes/upload.routes.js";
@@ -13,48 +17,98 @@ import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 
-
-
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
 
+// ============================================================
+// MIDDLEWARES
+// ============================================================
+
 app.use(express.json({ limit: "1mb" }));
 app.use(express.urlencoded({ extended: true }));
 
+// ============================================================
+// HEALTH CHECK
+// ============================================================
+
 app.get("/api/health", (req, res) => {
-  res.status(200).json({
+  return res.status(200).json({
     success: true,
     message: "API is running.",
   });
 });
 
+// ============================================================
+// API ROUTES
+// ============================================================
+
+// Đăng ký, đăng nhập, quản lý phiên.
 app.use("/api/auth", authRoutes);
+
+// Hồ sơ cá nhân của người dùng đã đăng nhập.
+app.use("/api/profile", profileRoutes);
+
+// Khóa học, chương, bài học.
 app.use("/api/courses", courseRoutes);
+
+// Danh mục và thẻ khóa học.
 app.use("/api/categories", categoryRoutes);
-app.use("/api/uploads", uploadRoutes);
 app.use("/api/tags", tagRoutes);
+
+// Upload tài nguyên.
+app.use("/api/uploads", uploadRoutes);
+
+// Quản lý giảng viên.
 app.use("/api/instructors", instructorRoutes);
+
+// Khám phá khóa học công khai.
 app.use("/api/discovery", discoveryRoutes);
+
+// Đăng ký học.
 app.use("/api/enrollments", enrollmentRoutes);
+
+// Giỏ hàng và yêu thích.
 app.use("/api", cartWishlistRoutes);
+
+// Đơn hàng và thanh toán.
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 
+// ============================================================
+// 404
+// ============================================================
+
 app.use((req, res) => {
-  res.status(404).json({
+  return res.status(404).json({
     success: false,
-    message: `Không tìm thấy endpoint: ${req.method} ${req.originalUrl}`,
+    message:
+      `Không tìm thấy endpoint: ${req.method} ${req.originalUrl}`,
   });
 });
 
-const startServer = async () => {
-  await connectDB();
+// ============================================================
+// START SERVER
+// ============================================================
 
-  app.listen(PORT, () => {
-    console.log(`Server is running at http://localhost:${PORT}`);
-  });
+const startServer = async () => {
+  try {
+    await connectDB();
+
+    app.listen(PORT, () => {
+      console.log(
+        `Server is running at http://localhost:${PORT}`
+      );
+    });
+  } catch (error) {
+    console.error(
+      "Không thể khởi động Backend:",
+      error
+    );
+
+    process.exit(1);
+  }
 };
 
 startServer();

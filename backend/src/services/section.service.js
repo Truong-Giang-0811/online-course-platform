@@ -11,10 +11,23 @@ const validateId = (id, label) => {
   if (!mongoose.isValidObjectId(id)) fail(`${label} không hợp lệ.`);
 };
 
+
 const checkEditable = (course, user) => {
-  // Đồng bộ chính sách chỉnh sửa nội dung với quản lý khóa học.
-  if (user.role !== "admin" && !["draft", "rejected"].includes(course.status)) {
-    fail("Giảng viên chỉ được chỉnh sửa chương khi khóa học ở trạng thái draft hoặc rejected.", 403);
+  if (
+    user.role !== "instructor" ||
+    String(course.instructor) !== String(user.id)
+  ) {
+    fail(
+      "Chỉ giảng viên sở hữu được chỉnh sửa nội dung.",
+      403
+    );
+  }
+
+  if (course.status !== "draft") {
+    fail(
+      "Vui lòng gỡ xuất bản khóa học trước khi chỉnh sửa chương hoặc bài học.",
+      403
+    );
   }
 };
 

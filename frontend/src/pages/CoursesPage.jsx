@@ -1,138 +1,897 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  BookOpen,
+  CheckCircle2,
+  Clock3,
+  Eye,
+  EyeOff,
+  FilterX,
+  FolderOpen,
+  Pencil,
+  Plus,
+  Search,
+  RefreshCw,
+  UserRound,
+} from "lucide-react";
+
 import { getErrorMessage } from "../api/client";
-import { categoryApi, courseApi } from "../api/services";
+import {
+  categoryApi,
+  courseApi,
+  instructorApi,
+} from "../api/services";
+import { useAuth } from "../context/auth-context";
+import {
+  COURSE_STATUS_LABELS,
+  formatPrice,
+} from "../utils/constants";
+
 import Alert from "../components/Alert";
 import Pagination from "../components/Pagination";
-import { useAuth } from "../context/auth-context";
-import { COURSE_STATUS_LABELS, formatPrice } from "../utils/constants";
-import "./InstructorWorkspace.css";
+import "./CoursesPage.css";
 
-export default function CoursesPage({ mine = false }) {
-  const { user } = useAuth();
-  const role = user?.role || "student";
-  const canFilterStatus = role === "instructor" || role === "admin";
-  const canCreate = role === "instructor" || role === "admin";
-  const canEditCourses = mine || role === "admin";
-  const [filters, setFilters] = useState({ keyword: "", category: "", status: "", page: 1 });
-  const [keywordInput, setKeywordInput] = useState("");
-  const [categories, setCategories] = useState([]);
-  const [courses, setCourses] = useState([]);
-  const [pagination, setPagination] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+const PAGE_SIZE = 9;
 
-  useEffect(() => {
-    let ignore = false;
-    categoryApi.list({ limit: 50, sortBy: "name", sortOrder: "asc" })
-      .then((res) => { if (!ignore) setCategories(res.data || []); })
-      .catch(() => { if (!ignore) setCategories([]); });
-    return () => { ignore = true; };
-  }, []);
+const initialFilters = {
+  keyword: "",
+  category: "",
+  status: "",
+  instructor: "",
+  page: 1,
+};
 
-  useEffect(() => {
-    let ignore = false;
-    setLoading(true);
-    setError("");
-    const params = Object.fromEntries(Object.entries({ ...filters, limit: 9 }).filter(([, value]) => value !== ""));
-    (mine ? courseApi.mine(params) : courseApi.list(params))
-      .then((res) => {
-        if (ignore) return;
-        setCourses(res.data || []);
-        setPagination(res.pagination || null);
-      })
-      .catch((err) => { if (!ignore) setError(getErrorMessage(err, "Không thể tải danh sách khóa học.")); })
-      .finally(() => { if (!ignore) setLoading(false); });
-    return () => { ignore = true; };
-  }, [filters, mine]);
+const getId = (value) => {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  return String(value._id || value.id || "");
+};
 
-  const title = mine ? "Khóa học của tôi" : role === "admin" ? "Quản lý khóa học" : "Khám phá khóa học";
-  const subtitle = mine
-    ? "Theo dõi trạng thái và quản lý toàn bộ nội dung giảng dạy của bạn."
-    : "Tìm kiếm và khám phá các khóa học đang có trên OrbitLearn.";
+const getRows = (response) => {
+  if (Array.isArray(response?.data)) {
+    return response.data;
+  }
+  if (Array.isArray(response?.data?.items)) {
+    return response.data.items;
+  }
+  return [];
+};
+
+const getTotal = (response) =>
+  Number(
+    response?.pagination?.total ??
+      response?.data?.length ??
+      0
+  );
+
+// ===================================================
+// COURSE CARD
+// ===================================================
+
+function CourseCard({
+  course,
+  isAdmin,
+  busy,
+  onTogglePublish,
+}) {
+  const courseId = getId(course);
+  const isPublished =
+    course.status === "published";
 
   return (
-    <div className="instructor-workspace stack">
-      <section className="workspace-page-heading">
-        <div>
-          <span className="workspace-eyebrow">INSTRUCTOR WORKSPACE</span>
-          <h1>{title}</h1>
-          <p>{subtitle}</p>
+    <article className="cgn-manage-course-card">
+      <Link
+        to={`/courses/${courseId}`}
+        className="cgn-manage-course-cover"
+        aria-label={`Xem chi tiết ${course.title}`}
+      >
+        {course.coverImageUrl ? (
+          <img
+            src={course.coverImageUrl}
+            alt={course.title}
+            loading="lazy"
+          />
+        ) : (
+          <div className="cgn-manage-course-cover-empty">
+            <BookOpen size={38} />
+          </div>
+        )}
+
+        <span
+          className={`cgn-manage-course-status ${
+            isPublished ? "published" : "draft"
+          }`}
+        >
+          {isPublished ? (
+            <CheckCircle2 size={13} />
+          ) : (
+            <Clock3 size={13} />
+          )}
+          {COURSE_STATUS_LABELS[course.status] ||
+            course.status}
+        </span>
+      </Link>
+
+      <div className="cgn-manage-course-content">
+        <span className="cgn-manage-course-category">
+          {course.category?.name ||
+            "Chưa phân loại"}
+        </span>
+
+        <h3>
+          <Link to={`/courses/${courseId}`}>
+            {course.title}
+          </Link>
+        </h3>
+
+        {isAdmin && (
+          <div className="cgn-manage-instructor-name">
+            <UserRound size={15} />
+            <span>
+              Giảng viên:{" "}
+              <strong>
+                {course.instructor?.fullName ||
+                  "Chưa xác định"}
+              </strong>
+            </span>
+          </div>
+        )}
+
+        <p className="cgn-manage-course-description">
+          {course.description ||
+            "Khóa học chưa có phần giới thiệu."}
+        </p>
+
+        <div className="cgn-manage-course-price">
+          {formatPrice(course.price ?? 0)}
         </div>
-        {canCreate && <Link to="/courses/new" className="btn btn-primary workspace-create-button">＋ Tạo khóa học mới</Link>}
+
+        <div className="cgn-manage-course-actions">
+          <Link
+            to={
+              isAdmin
+                ? `/courses/${courseId}`
+                : `/courses/${courseId}/edit`
+            }
+            className="cgn-manage-edit-button"
+          >
+            {isAdmin ? (
+              <Eye size={16} />
+            ) : (
+              <Pencil size={16} />
+            )}
+            {isAdmin ? "Xem chi tiết" : "Chỉnh sửa"}
+          </Link>
+
+          <button
+            type="button"
+            className={`cgn-manage-status-button ${
+              isPublished
+                ? "unpublish"
+                : "publish"
+            }`}
+            disabled={busy}
+            onClick={() =>
+              onTogglePublish(course)
+            }
+          >
+            {busy ? (
+              <RefreshCw
+                size={16}
+                className="cgn-manage-spin"
+              />
+            ) : isPublished ? (
+              <EyeOff size={16} />
+            ) : (
+              <Eye size={16} />
+            )}
+
+            {busy
+              ? "Đang xử lý"
+              : isPublished
+                ? "Gỡ xuất bản"
+                : "Xuất bản"}
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// ===================================================
+// MAIN PAGE
+// ===================================================
+
+export default function CoursesPage({
+  mine = false,
+}) {
+  const { user } = useAuth();
+
+  const isAdmin = user?.role === "admin";
+  const isInstructor =
+    mine && user?.role === "instructor";
+
+  const [filters, setFilters] = useState({
+    ...initialFilters,
+  });
+  const [keywordInput, setKeywordInput] =
+    useState("");
+
+  const [categories, setCategories] =
+    useState([]);
+  const [instructors, setInstructors] =
+    useState([]);
+  const [courses, setCourses] = useState([]);
+  const [pagination, setPagination] =
+    useState(null);
+
+  const [totals, setTotals] = useState({
+    all: 0,
+    published: 0,
+    draft: 0,
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [busyCourseId, setBusyCourseId] =
+    useState(null);
+
+  const [reloadKey, setReloadKey] =
+    useState(0);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [
+    instructorsError,
+    setInstructorsError,
+  ] = useState("");
+
+  // ===================================================
+  // LOAD CATEGORIES
+  // ===================================================
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCategories = async () => {
+      try {
+        const response =
+          await categoryApi.list({
+            page: 1,
+            limit: 50,
+            sortBy: "name",
+            sortOrder: "asc",
+          });
+
+        if (!cancelled) {
+          setCategories(getRows(response));
+        }
+      } catch {
+        if (!cancelled) {
+          setCategories([]);
+        }
+      }
+    };
+
+    loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // ===================================================
+  // ADMIN: LOAD INSTRUCTOR FILTER
+  // ===================================================
+
+  useEffect(() => {
+    if (!isAdmin) return;
+
+    let cancelled = false;
+
+    const loadInstructors = async () => {
+      try {
+        const results = [];
+        let currentPage = 1;
+        let totalPages = 1;
+
+        do {
+          const response =
+            await instructorApi.list({
+              page: currentPage,
+              limit: 50,
+              sortBy: "fullName",
+              sortOrder: "asc",
+            });
+
+          if (cancelled) return;
+
+          results.push(...getRows(response));
+
+          totalPages = Math.max(
+            1,
+            Number(
+              response?.pagination?.totalPages
+            ) || 1
+          );
+
+          currentPage += 1;
+        } while (currentPage <= totalPages);
+
+        const unique = [
+          ...new Map(
+            results.map((item) => [
+              getId(item),
+              item,
+            ])
+          ).values(),
+        ].filter((item) => getId(item));
+
+        unique.sort((a, b) =>
+          (a.fullName || "").localeCompare(
+            b.fullName || "",
+            "vi"
+          )
+        );
+
+        if (!cancelled) {
+          setInstructors(unique);
+          setInstructorsError("");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setInstructorsError(
+            getErrorMessage(
+              err,
+              "Không thể tải danh sách giảng viên."
+            )
+          );
+        }
+      }
+    };
+
+    loadInstructors();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin]);
+
+  // ===================================================
+  // LOAD COURSES + SUMMARY
+  // ===================================================
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCourses = async () => {
+      try {
+        const params = {
+          page: filters.page,
+          limit: PAGE_SIZE,
+        };
+
+        if (filters.keyword) {
+          params.keyword = filters.keyword;
+        }
+
+        if (filters.category) {
+          params.category = filters.category;
+        }
+
+        if (filters.status) {
+          params.status = filters.status;
+        }
+
+        if (
+          isAdmin &&
+          filters.instructor
+        ) {
+          params.instructor =
+            filters.instructor;
+        }
+
+        const listRequest = mine
+          ? courseApi.mine(params)
+          : courseApi.list(params);
+
+        const summaryParams = {
+          page: 1,
+          limit: 1,
+        };
+
+        const summaryRequest = (
+          extra = {}
+        ) =>
+          mine
+            ? courseApi.mine({
+                ...summaryParams,
+                ...extra,
+              })
+            : courseApi.list({
+                ...summaryParams,
+                ...extra,
+              });
+
+        const [
+          listResponse,
+          allResponse,
+          publishedResponse,
+          draftResponse,
+        ] = await Promise.all([
+          listRequest,
+          summaryRequest(),
+          summaryRequest({
+            status: "published",
+          }),
+          summaryRequest({
+            status: "draft",
+          }),
+        ]);
+
+        if (cancelled) return;
+
+        setCourses(getRows(listResponse));
+        setPagination(
+          listResponse?.pagination || null
+        );
+
+        setTotals({
+          all: getTotal(allResponse),
+          published: getTotal(
+            publishedResponse
+          ),
+          draft: getTotal(draftResponse),
+        });
+
+        setError("");
+      } catch (err) {
+        if (cancelled) return;
+
+        setCourses([]);
+        setPagination(null);
+
+        setError(
+          getErrorMessage(
+            err,
+            "Không thể tải danh sách khóa học."
+          )
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadCourses();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    filters,
+    mine,
+    isAdmin,
+    reloadKey,
+  ]);
+
+  // ===================================================
+  // SEARCH / FILTER / RESET
+  // ===================================================
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+
+    setNotice("");
+
+    setFilters((previous) => ({
+      ...previous,
+      keyword: keywordInput.trim(),
+      page: 1,
+    }));
+  };
+
+  const changeFilter = (key, value) => {
+    setNotice("");
+
+    setFilters((previous) => ({
+      ...previous,
+      [key]: value,
+      page: 1,
+    }));
+  };
+
+  const handleReset = () => {
+    setKeywordInput("");
+    setFilters({ ...initialFilters });
+    setNotice("");
+    setReloadKey((value) => value + 1);
+  };
+
+  const hasFilters = Boolean(
+    filters.keyword ||
+      filters.category ||
+      filters.status ||
+      filters.instructor
+  );
+
+  // ===================================================
+  // PUBLISH / UNPUBLISH
+  // ===================================================
+
+  const handleTogglePublish = async (
+    course
+  ) => {
+    const courseId = getId(course);
+
+    if (!courseId || busyCourseId) {
+      return;
+    }
+
+    const isPublished =
+      course.status === "published";
+
+    const confirmed = window.confirm(
+      isPublished
+        ? `Bạn có chắc muốn gỡ xuất bản khóa học "${course.title}"?`
+        : `Bạn có chắc muốn xuất bản khóa học "${course.title}"?`
+    );
+
+    if (!confirmed) return;
+
+    setBusyCourseId(courseId);
+    setError("");
+    setNotice("");
+
+    try {
+      if (isPublished) {
+        await courseApi.unpublish(courseId);
+      } else {
+        await courseApi.publish(courseId);
+      }
+
+      setNotice(
+        isPublished
+          ? "Đã gỡ xuất bản khóa học thành công."
+          : "Đã xuất bản khóa học thành công."
+      );
+
+      setReloadKey((value) => value + 1);
+    } catch (err) {
+      setError(
+        getErrorMessage(
+          err,
+          "Không thể thay đổi trạng thái khóa học."
+        )
+      );
+    } finally {
+      setBusyCourseId(null);
+    }
+  };
+
+  const pageTitle = isInstructor
+    ? "Khóa học của tôi"
+    : "Quản lý khóa học";
+
+  const pageDescription = isInstructor
+    ? "Tạo và quản lý các khóa học của bạn."
+    : "Theo dõi và kiểm tra các khóa học trên CGNdemy.";
+
+  // ===================================================
+  // RENDER
+  // ===================================================
+
+  return (
+    <div className="cgn-manage-courses">
+      <header className="cgn-manage-header">
+        <div>
+          <h1>{pageTitle}</h1>
+          <p>{pageDescription}</p>
+        </div>
+
+        {isInstructor && (
+          <Link
+            to="/courses/new"
+            className="cgn-manage-create-button"
+          >
+            <Plus size={19} />
+            Tạo khóa học
+          </Link>
+        )}
+      </header>
+
+      <Alert>{error}</Alert>
+      <Alert>{instructorsError}</Alert>
+      <Alert type="success">
+        {notice}
+      </Alert>
+
+      <section className="cgn-manage-summary">
+        <article className="cgn-manage-summary-card">
+          <div className="cgn-manage-summary-icon">
+            <BookOpen size={21} />
+          </div>
+          <div>
+            <span>Tổng khóa học</span>
+            <strong>
+              {loading ? "—" : totals.all}
+            </strong>
+          </div>
+        </article>
+
+        <article className="cgn-manage-summary-card">
+          <div className="cgn-manage-summary-icon published">
+            <CheckCircle2 size={21} />
+          </div>
+          <div>
+            <span>Đã xuất bản</span>
+            <strong>
+              {loading
+                ? "—"
+                : totals.published}
+            </strong>
+          </div>
+        </article>
+
+        <article className="cgn-manage-summary-card">
+          <div className="cgn-manage-summary-icon draft">
+            <Clock3 size={21} />
+          </div>
+          <div>
+            <span>Bản nháp</span>
+            <strong>
+              {loading ? "—" : totals.draft}
+            </strong>
+          </div>
+        </article>
       </section>
 
-      {mine && (
-        <div className="workspace-summary-strip">
-          <div><span className="workspace-summary-icon">▤</span><span><strong>{pagination?.total ?? courses.length}</strong><small>Tổng khóa học</small></span></div>
-          <div><span className="workspace-summary-icon published">✓</span><span><strong>{courses.filter((course) => course.status === "published").length}</strong><small>Đã xuất bản trong trang này</small></span></div>
-          <div><span className="workspace-summary-icon draft">✎</span><span><strong>{courses.filter((course) => course.status === "draft").length}</strong><small>Bản nháp trong trang này</small></span></div>
+      <section className="cgn-manage-filter-section">
+        <form
+          className="cgn-manage-filters"
+          onSubmit={handleSearch}
+        >
+          <div className="cgn-manage-search">
+            <Search size={19} />
+            <input
+              type="search"
+              aria-label="Tìm kiếm khóa học"
+              placeholder="Tìm kiếm khóa học..."
+              value={keywordInput}
+              onChange={(event) =>
+                setKeywordInput(
+                  event.target.value
+                )
+              }
+            />
+          </div>
+
+          <select
+            aria-label="Lọc theo danh mục"
+            value={filters.category}
+            onChange={(event) =>
+              changeFilter(
+                "category",
+                event.target.value
+              )
+            }
+          >
+            <option value="">
+              Tất cả danh mục
+            </option>
+
+            {categories.map((category) => (
+              <option
+                key={getId(category)}
+                value={getId(category)}
+              >
+                {category.name}
+              </option>
+            ))}
+          </select>
+
+          {isAdmin && (
+            <select
+              aria-label="Lọc theo giảng viên"
+              value={filters.instructor}
+              onChange={(event) =>
+                changeFilter(
+                  "instructor",
+                  event.target.value
+                )
+              }
+            >
+              <option value="">
+                Tất cả giảng viên
+              </option>
+
+              {instructors.map(
+                (instructor) => (
+                  <option
+                    key={getId(instructor)}
+                    value={getId(instructor)}
+                  >
+                    {instructor.fullName}
+                    {instructor.accountStatus ===
+                    "locked"
+                      ? " (Đã khóa)"
+                      : ""}
+                  </option>
+                )
+              )}
+            </select>
+          )}
+
+          <select
+            aria-label="Lọc theo trạng thái"
+            value={filters.status}
+            onChange={(event) =>
+              changeFilter(
+                "status",
+                event.target.value
+              )
+            }
+          >
+            <option value="">
+              Tất cả trạng thái
+            </option>
+            <option value="published">
+              Đã xuất bản
+            </option>
+            <option value="draft">
+              Bản nháp
+            </option>
+          </select>
+
+          <button
+            type="submit"
+            className="cgn-manage-search-button"
+          >
+            Tìm kiếm
+          </button>
+
+          {hasFilters && (
+            <button
+              type="button"
+              className="cgn-manage-reset-button"
+              onClick={handleReset}
+              title="Xóa bộ lọc"
+              aria-label="Xóa bộ lọc"
+            >
+              <FilterX size={18} />
+            </button>
+          )}
+        </form>
+      </section>
+
+      <div className="cgn-manage-list-heading">
+        <div>
+          <h2>Danh sách khóa học</h2>
+
+          {!loading && !error && (
+            <p>
+              {pagination?.total ??
+                courses.length}{" "}
+              khóa học
+            </p>
+          )}
         </div>
-      )}
 
-      <form className="workspace-filter-panel" onSubmit={(event) => {
-        event.preventDefault();
-        setFilters((current) => ({ ...current, keyword: keywordInput.trim(), page: 1 }));
-      }}>
-        <label className="workspace-search-field"><span>⌕</span><input value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Tìm theo tên hoặc mô tả khóa học..." /></label>
-        <select aria-label="Lọc theo danh mục" value={filters.category} onChange={(event) => setFilters((current) => ({ ...current, category: event.target.value, page: 1 }))}>
-          <option value="">Tất cả danh mục</option>
-          {categories.map((category) => <option key={category._id} value={category._id}>{category.name}</option>)}
-        </select>
-        {canFilterStatus && <select aria-label="Lọc theo trạng thái" value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value, page: 1 }))}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="draft">Nháp</option>
-          <option value="published">Đã xuất bản</option>
-          <option value="rejected">Bị từ chối</option>
-        </select>}
-        <button className="btn btn-primary" type="submit">Tìm kiếm</button>
-      </form>
-
-      <div className="workspace-list-heading"><div><h2>{mine ? "Danh sách khóa học" : "Kết quả khóa học"}</h2><p>{pagination?.total != null ? `${pagination.total} khóa học` : "Các khóa học hiện có"}</p></div></div>
-      <Alert>{error}</Alert>
+        <button
+          type="button"
+          className="cgn-manage-refresh"
+          onClick={() =>
+            setReloadKey(
+              (value) => value + 1
+            )
+          }
+          disabled={loading}
+          title="Tải lại danh sách"
+        >
+          <RefreshCw size={17} />
+          Làm mới
+        </button>
+      </div>
 
       {loading ? (
-        <div className="workspace-course-grid">{Array.from({ length: 6 }).map((_, index) => <div className="workspace-course-skeleton" key={index}><i /><span /><span /><b /></div>)}</div>
+        <div className="cgn-manage-loading">
+          <RefreshCw
+            size={24}
+            className="cgn-manage-spin"
+          />
+          <span>
+            Đang tải khóa học...
+          </span>
+        </div>
+      ) : error ? (
+        <div className="cgn-manage-empty">
+          <FolderOpen size={36} />
+          <h3>
+            Không thể tải danh sách khóa học
+          </h3>
+          <button
+            type="button"
+            className="cgn-manage-search-button"
+            onClick={() =>
+              setReloadKey(
+                (value) => value + 1
+              )
+            }
+          >
+            Thử lại
+          </button>
+        </div>
       ) : courses.length === 0 ? (
-        <div className="workspace-empty">
-          <span>▤</span><strong>{mine ? "Bạn chưa tạo khóa học nào" : "Không tìm thấy khóa học"}</strong>
-          <p>{mine ? "Bắt đầu xây dựng khóa học đầu tiên và chia sẻ kiến thức của bạn." : "Thử thay đổi từ khóa hoặc bộ lọc tìm kiếm."}</p>
-          {mine && canCreate ? <Link to="/courses/new" className="btn btn-primary">＋ Tạo khóa học đầu tiên</Link> : <button className="btn" onClick={() => { setKeywordInput(""); setFilters({ keyword: "", category: "", status: "", page: 1 }); }}>Xóa bộ lọc</button>}
+        <div className="cgn-manage-empty">
+          <div className="cgn-manage-empty-icon">
+            <BookOpen size={32} />
+          </div>
+
+          <h3>
+            {hasFilters
+              ? "Không tìm thấy khóa học phù hợp"
+              : isInstructor
+                ? "Bạn chưa tạo khóa học nào"
+                : "Chưa có khóa học nào"}
+          </h3>
+
+          <p>
+            {hasFilters
+              ? "Thử thay đổi từ khóa hoặc bộ lọc."
+              : isInstructor
+                ? "Tạo khóa học đầu tiên để bắt đầu giảng dạy."
+                : "Các khóa học của giảng viên sẽ hiển thị tại đây."}
+          </p>
+
+          {hasFilters ? (
+            <button
+              type="button"
+              className="cgn-manage-search-button"
+              onClick={handleReset}
+            >
+              Xóa bộ lọc
+            </button>
+          ) : isInstructor ? (
+            <Link
+              to="/courses/new"
+              className="cgn-manage-create-button"
+            >
+              <Plus size={17} />
+              Tạo khóa học
+            </Link>
+          ) : null}
         </div>
       ) : (
-        <div className="workspace-course-grid">
+        <div className="cgn-manage-course-grid">
           {courses.map((course) => (
-            <article className="workspace-course-card" key={course._id}>
-              <Link to={`/courses/${course._id}`} className="workspace-course-cover">
-                {course.coverImageUrl ? <img src={course.coverImageUrl} alt={course.title} loading="lazy" /> : <span>{course.title?.charAt(0)?.toUpperCase() || "O"}</span>}
-                <small>{course.category?.name || "Chưa phân loại"}</small>
-              </Link>
-              <div className="workspace-course-card-body">
-                <div className="workspace-course-meta">
-                  <span>{course.category?.name || "Chưa phân loại"}</span>
-                  {canFilterStatus && <span className={`badge status-${course.status}`}>{COURSE_STATUS_LABELS[course.status] || course.status}</span>}
-                </div>
-                <h3><Link to={`/courses/${course._id}`}>{course.title}</Link></h3>
-                <p>{course.description || "Chưa có mô tả khóa học."}</p>
-                <div className="workspace-course-card-footer">
-                  <strong>{formatPrice(course.price)}</strong>
-                  <div className="workspace-course-card-actions">
-                    <Link className="workspace-course-detail-link" to={`/courses/${course._id}`}>
-                      {mine ? "Quản lý" : "Xem chi tiết"}
-                    </Link>
-                    {canEditCourses && (
-                      <Link className="workspace-course-edit-link" to={`/courses/${course._id}/edit`}>
-                        ✎ Chỉnh sửa
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </article>
+            <CourseCard
+              key={getId(course)}
+              course={course}
+              isAdmin={isAdmin}
+              busy={
+                busyCourseId ===
+                getId(course)
+              }
+              onTogglePublish={
+                handleTogglePublish
+              }
+            />
           ))}
         </div>
       )}
-      <Pagination pagination={pagination} onChange={(page) => setFilters((current) => ({ ...current, page }))} />
+
+      {!loading && !error && (
+        <Pagination
+          pagination={pagination}
+          onChange={(page) => {
+            setFilters((previous) => ({
+              ...previous,
+              page,
+            }));
+            setNotice("");
+          }}
+        />
+      )}
     </div>
   );
 }
