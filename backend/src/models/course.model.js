@@ -38,6 +38,7 @@ const courseSchema = new Schema(
       index: true,
     },
     rejectionReason: { type: String, trim: true, maxlength: 2000, default: "" },
+    moderationStatus: { type: String, enum: ["pending", "approved", "needs_review", "rejected"], default: "pending" },
     publishedAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false }

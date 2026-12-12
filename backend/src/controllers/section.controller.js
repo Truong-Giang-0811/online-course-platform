@@ -17,28 +17,28 @@ export const listSections = async (req, res) => {
 
 export const createSection = async (req, res) => {
   try {
-    const section = await sectionService.createSection(req.course, req.body, req.user);
+    const section = await sectionService.createSection(req.course, req.body);
     return res.status(201).json({ success: true, message: "Tạo chương thành công.", data: section });
   } catch (error) { return handleError(res, error); }
 };
 
 export const updateSection = async (req, res) => {
   try {
-    const section = await sectionService.updateSection(req.course, req.params.sectionId, req.body, req.user);
+    const section = await sectionService.updateSection(req.course, req.params.sectionId, req.body);
     return res.status(200).json({ success: true, message: "Cập nhật chương thành công.", data: section });
   } catch (error) { return handleError(res, error); }
 };
 
 export const deleteSection = async (req, res) => {
   try {
-    const result = await sectionService.deleteSection(req.course, req.params.sectionId, req.user);
+    const result = await sectionService.deleteSection(req.course, req.params.sectionId);
     return res.status(200).json({ success: true, message: "Xóa chương thành công.", data: result });
   } catch (error) { return handleError(res, error); }
 };
 
 export const reorderSections = async (req, res) => {
   try {
-    const sections = await sectionService.reorderSections(req.course, req.body, req.user);
+    const sections = await sectionService.reorderSections(req.course, req.body);
     return res.status(200).json({ success: true, message: "Sắp xếp chương thành công.", data: sections });
   } catch (error) { return handleError(res, error); }
 };

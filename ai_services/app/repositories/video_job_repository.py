@@ -81,6 +81,8 @@ class VideoJobRepository:
                 "ocr_avg_confidence": "REAL",
                 "ocr_processed_at": "TEXT",
 
+                "moderation_status": "TEXT",
+                "moderation_error": "TEXT",
             }
 
             for name, sql_type in migrations.items():
@@ -180,6 +182,8 @@ class VideoJobRepository:
             "ocr_avg_confidence",
             "ocr_processed_at",
 
+            "moderation_status",
+            "moderation_error",
         }
 
         values = {
@@ -222,7 +226,23 @@ class VideoJobRepository:
     def queue_extraction(self, job_id):
         with self._connect() as db:
             cursor = db.execute(
-                "UPDATE video_jobs SET status = ?, updated_at = ? WHERE job_id = ? AND status = ?",
+                """
+                UPDATE video_jobs SET status = ?, updated_at = ?
+                WHERE job_id = ? AND status = ?
+                  AND COALESCE(moderation_status, '') NOT IN ('queued', 'processing')
+                """,
                 ("extraction_queued", datetime.now(timezone.utc).isoformat(), job_id, "downloaded"),
+            )
+            return cursor.rowcount == 1
+
+    def queue_moderation(self, job_id, previous_status):
+        with self._connect() as db:
+            cursor = db.execute(
+                """
+                UPDATE video_jobs
+                SET moderation_status = 'queued', moderation_error = NULL, updated_at = ?
+                WHERE job_id = ? AND moderation_status IS ?
+                """,
+                (datetime.now(timezone.utc).isoformat(), job_id, previous_status),
             )
             return cursor.rowcount == 1

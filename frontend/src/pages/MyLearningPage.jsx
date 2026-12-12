@@ -58,6 +58,7 @@ export default function MyLearningPage() {
           {items.map((item) => {
             const course = item.course || {};
             const state = STATUS[item.status] || STATUS.revoked;
+            const awaitingModeration = item.status === "active" && ["pending", "rejected"].includes(course.status);
             return <article className="learning-course-card" key={item._id}>
               <div className="learning-course-cover">
                 {course.coverImageUrl ? <img src={course.coverImageUrl} alt={course.title || "Khóa học"} /> : <span>ORBITLEARN</span>}
@@ -66,7 +67,7 @@ export default function MyLearningPage() {
                 <div className="learning-card-meta"><span className={`learning-status ${state.className}`}>{state.label}</span><small>{new Date(item.enrolledAt || item.createdAt).toLocaleDateString("vi-VN")}</small></div>
                 <h2>{course.title || "Khóa học không còn khả dụng"}</h2>
                 <p>Giảng viên: {course.instructor?.fullName || "OrbitLearn"}</p>
-                <div className="learning-card-footer"><strong>{formatPrice(course.price)}</strong>{item.status === "active" ? <Link className="btn btn-primary btn-sm" to={`/learn/${course._id}`}>Tiếp tục học</Link> : <span className="learning-no-access">Không có quyền học</span>}</div>
+                <div className="learning-card-footer"><strong>{formatPrice(course.price)}</strong>{item.status === "active" && !awaitingModeration ? <Link className="btn btn-primary btn-sm" to={`/learn/${course._id}`}>Tiếp tục học</Link> : <span className="learning-no-access">{awaitingModeration ? "Đang chờ kiểm duyệt" : "Không có quyền học"}</span>}</div>
               </div>
             </article>;
           })}

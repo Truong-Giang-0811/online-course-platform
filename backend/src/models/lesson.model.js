@@ -70,6 +70,11 @@ const lessonSchema = new Schema(
     videoPublicId: { type: String, trim: true, default: "" },
     aiJobId: { type: String, default: "" },
     aiVideoPublicId: { type: String, default: "" },
+    moderationStatus: { type: String, enum: ["pending", "approved", "needs_review", "rejected"], default: "pending" },
+    moderationReason: { type: String, trim: true, maxlength: 2000, default: "" },
+    moderationSource: { type: String, enum: ["", "ai", "admin"], default: "" },
+    moderationStartedAt: { type: Date, default: null },
+    moderationCheckAfter: { type: Date, default: null },
     content: { type: String, trim: true, default: "" },
     resources: {type : [resourceSchema], default : [] },
     durationSeconds: { type: Number, min: 0, default: 0 },
@@ -81,6 +86,7 @@ const lessonSchema = new Schema(
 
 lessonSchema.index({ section: 1, order: 1 });
 lessonSchema.index({ course: 1, createdAt: 1 });
+lessonSchema.index({ course: 1, moderationStatus: 1, moderationCheckAfter: 1 });
 
 const Lesson = mongoose.models.Lesson || mongoose.model("Lesson", lessonSchema);
 

@@ -5,7 +5,7 @@ import { categoryApi, courseApi } from "../api/services";
 import Alert from "../components/Alert";
 import Pagination from "../components/Pagination";
 import { useAuth } from "../context/auth-context";
-import { COURSE_STATUS_LABELS, formatPrice } from "../utils/constants";
+import { formatPrice, getCourseStatusLabel } from "../utils/constants";
 import "./InstructorWorkspace.css";
 
 export default function CoursesPage({ mine = false }) {
@@ -13,7 +13,6 @@ export default function CoursesPage({ mine = false }) {
   const role = user?.role || "student";
   const canFilterStatus = role === "instructor" || role === "admin";
   const canCreate = role === "instructor" || role === "admin";
-  const canEditCourses = mine || role === "admin";
   const [filters, setFilters] = useState({ keyword: "", category: "", status: "", page: 1 });
   const [keywordInput, setKeywordInput] = useState("");
   const [categories, setCategories] = useState([]);
@@ -82,6 +81,7 @@ export default function CoursesPage({ mine = false }) {
         {canFilterStatus && <select aria-label="Lọc theo trạng thái" value={filters.status} onChange={(event) => setFilters((current) => ({ ...current, status: event.target.value, page: 1 }))}>
           <option value="">Tất cả trạng thái</option>
           <option value="draft">Nháp</option>
+          <option value="pending">Đang chờ kiểm duyệt</option>
           <option value="published">Đã xuất bản</option>
           <option value="rejected">Bị từ chối</option>
         </select>}
@@ -110,7 +110,7 @@ export default function CoursesPage({ mine = false }) {
               <div className="workspace-course-card-body">
                 <div className="workspace-course-meta">
                   <span>{course.category?.name || "Chưa phân loại"}</span>
-                  {canFilterStatus && <span className={`badge status-${course.status}`}>{COURSE_STATUS_LABELS[course.status] || course.status}</span>}
+                  {canFilterStatus && <span className={`badge status-${course.status}`}>{getCourseStatusLabel(course)}</span>}
                 </div>
                 <h3><Link to={`/courses/${course._id}`}>{course.title}</Link></h3>
                 <p>{course.description || "Chưa có mô tả khóa học."}</p>
@@ -118,9 +118,9 @@ export default function CoursesPage({ mine = false }) {
                   <strong>{formatPrice(course.price)}</strong>
                   <div className="workspace-course-card-actions">
                     <Link className="workspace-course-detail-link" to={`/courses/${course._id}`}>
-                      {mine ? "Quản lý" : "Xem chi tiết"}
+                      {role === "admin" && course.moderationStatus === "needs_review" ? "Kiểm duyệt" : mine ? "Quản lý" : "Xem chi tiết"}
                     </Link>
-                    {canEditCourses && (
+                    {(mine || role === "admin") && ["draft", "rejected"].includes(course.status) && (
                       <Link className="workspace-course-edit-link" to={`/courses/${course._id}/edit`}>
                         ✎ Chỉnh sửa
                       </Link>

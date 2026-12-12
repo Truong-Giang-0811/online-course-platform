@@ -274,6 +274,12 @@ export const requireCourseContentAccess = async (
     // --------------------------------------------------------
 
     if (req.user.role === "student") {
+      if (["pending", "rejected"].includes(course.status)) {
+        return res.status(403).json({
+          success: false,
+          message: "Nội dung khóa học đang được kiểm duyệt.",
+        });
+      }
       const enrollment = await Enrollment.findOne({
         student: req.user.id,
         course: course._id,

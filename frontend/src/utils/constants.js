@@ -2,9 +2,15 @@ export const ROLE_LABELS = { student: "Học viên", instructor: "Giảng viên"
 
 export const COURSE_STATUS_LABELS = {
   draft: "Nháp",
-  pending: "Chờ duyệt",
+  pending: "Đang chờ kiểm duyệt",
   published: "Đã xuất bản",
   rejected: "Bị từ chối",
+};
+
+export const getCourseStatusLabel = (course) => {
+  if (course.status === "pending" && course.moderationStatus === "needs_review") return "Chưa đạt · Chờ quản trị viên duyệt";
+  if (course.status === "published" && course.moderationStatus === "approved") return "Đạt · Đã xuất bản";
+  return COURSE_STATUS_LABELS[course.status] || course.status;
 };
 
 export const RESOURCE_TYPES = ["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "zip", "rar", "txt", "other"];

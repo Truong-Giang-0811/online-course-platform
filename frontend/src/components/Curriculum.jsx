@@ -3,6 +3,7 @@ import { getErrorMessage } from "../api/client";
 import { lessonApi, sectionApi } from "../api/services";
 import Alert from "./Alert";
 import LessonForm from "./LessonForm";
+import LessonModeration from "./LessonModeration";
 import { formatDuration } from "../utils/constants";
 import { getYouTubeId } from "../utils/youtube";
 
@@ -15,7 +16,7 @@ const moveIds = (items, index, delta) => {
   return ids;
 };
 
-function SectionItem({ courseId, section, index, total, editable, onChanged, onError, onMove }) {
+function SectionItem({ courseId, section, index, total, editable, reviewing, canReview, onChanged, onError, onMove }) {
   const [lessons, setLessons] = useState([]);
   const [open, setOpen] = useState(true);
   const [renaming, setRenaming] = useState(false);
@@ -28,14 +29,22 @@ function SectionItem({ courseId, section, index, total, editable, onChanged, onE
 
   useEffect(() => {
     let ignore = false;
-    lessonApi
-      .list(courseId, section._id)
-      .then((res) => !ignore && setLessons(res.data))
-      .catch((err) => !ignore && onError(getErrorMessage(err)));
+    let timer;
+    const refresh = async () => {
+      try {
+        const { data } = await lessonApi.list(courseId, section._id);
+        if (!ignore) setLessons(data);
+      } catch (err) {
+        if (!ignore) onError(getErrorMessage(err));
+      }
+      if (!ignore && reviewing) timer = setTimeout(refresh, 5000);
+    };
+    refresh();
     return () => {
       ignore = true;
+      clearTimeout(timer);
     };
-  }, [courseId, section._id, onError, reloadKey]);
+  }, [courseId, section._id, onError, reloadKey, reviewing]);
 
   const run = async (action, after = loadLessons) => {
     try {
@@ -107,7 +116,7 @@ function SectionItem({ courseId, section, index, total, editable, onChanged, onE
               </li>
             ) : (
               <li key={lesson._id} className="lesson-item">
-                <span>
+                <div>
                   {lessonIndex + 1}. {lesson.title}
                   {lesson.isPreview && <span className="badge badge-green">Preview</span>}
                   {lesson.videoProvider === "cloudinary" ? (
@@ -117,7 +126,15 @@ function SectionItem({ courseId, section, index, total, editable, onChanged, onE
                   ) : lesson.videoUrl ? <span className="badge">▶ Video URL</span> : null}
                   <span className="muted small"> · {formatDuration(lesson.durationSeconds)}</span>
                   {lesson.resources?.length > 0 && <span className="muted small"> · {lesson.resources.length} tài liệu</span>}
-                </span>
+                  <LessonModeration
+                    courseId={courseId}
+                    sectionId={section._id}
+                    lesson={lesson}
+                    reviewing={reviewing}
+                    canReview={canReview}
+                    onChanged={loadLessons}
+                  />
+                </div>
                 {editable && (
                   <div className="actions">
                     <button
@@ -179,7 +196,7 @@ function SectionItem({ courseId, section, index, total, editable, onChanged, onE
   );
 }
 
-export default function Curriculum({ courseId, editable }) {
+export default function Curriculum({ courseId, editable, reviewing, canReview }) {
   const [sections, setSections] = useState([]);
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState("");
@@ -229,7 +246,7 @@ export default function Curriculum({ courseId, editable }) {
     <div className="card">
       <h2>Nội dung khóa học</h2>
       {!editable && (
-        <p className="muted small">Khóa học đã xuất bản — hãy gỡ xuất bản để chỉnh sửa chương và bài học.</p>
+        <p className="muted small">{reviewing ? "Đưa khóa học về bản nháp để chỉnh sửa chương và bài học." : "Gỡ xuất bản để chỉnh sửa chương và bài học."}</p>
       )}
       <Alert>{error}</Alert>
       <ul className="section-list">
@@ -241,6 +258,8 @@ export default function Curriculum({ courseId, editable }) {
             index={index}
             total={sections.length}
             editable={editable}
+            reviewing={reviewing}
+            canReview={canReview}
             onChanged={load}
             onError={setError}
             onMove={handleMove}

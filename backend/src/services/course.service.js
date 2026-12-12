@@ -1,6 +1,5 @@
 
 import mongoose from "mongoose";
-import { ingestLessonVideo, startVideoExtraction, getVideoJob } from "./ai-service.service.js";
 import {
   Course,
   User,
@@ -232,7 +231,7 @@ export const getCourses = async (query, user) => {
   // Lọc theo trạng thái hợp lệ.
   if (
     query.status &&
-    !["draft", "published"].includes(query.status)
+    !["draft", "pending", "published", "rejected"].includes(query.status)
   ) {
     throw createError("Trạng thái khóa học không hợp lệ.");
   }
@@ -341,8 +340,7 @@ export const getMyCourses = async (query, user) => {
   return getCourses({ ...query, status: query.status }, user);
 };
 
-// 5. PUBLISH COURSE
-// Xuất bản trực tiếp, không có trạng thái chờ Admin duyệt.
+// 5. SUBMIT COURSE FOR MODERATION
 export const publishCourse = async (course, user) => {
   if (course.status === "published") {
     throw createError("Khóa học đã được xuất bản.", 409);
@@ -351,6 +349,7 @@ export const publishCourse = async (course, user) => {
   if (user.role !== "admin" && course.instructor.toString() !== user.id) {
     throw createError("Bạn không có quyền xuất bản khóa học này.", 403);
   }
+  if (course.status === "pending") return course;
 
   // Xác thực lại tài khoản và hồ sơ giảng viên tại thời điểm xuất bản.
   await validateInstructor(course.instructor);
@@ -374,39 +373,39 @@ export const publishCourse = async (course, user) => {
     throw createError("Cần tạo ít nhất một bài học trước khi xuất bản.");
   }
 
-  const videoLessons = await Lesson.find({ course: course._id, videoProvider: "cloudinary", videoUrl: { $ne: "" } });
-  for (const lesson of videoLessons) {
-    if (lesson.aiJobId && lesson.aiVideoPublicId === lesson.videoPublicId) {
-      const existing = await getVideoJob(lesson.aiJobId);
-      if (!["failed", "extraction_failed"].includes(existing.status)) continue;
-    }
-    const job = await ingestLessonVideo({ courseId: course._id, lesson });
-    await startVideoExtraction(job.job_id);
-    lesson.aiJobId = job.job_id;
-    lesson.aiVideoPublicId = lesson.videoPublicId;
-    await lesson.save();
+  if (course.status === "rejected") {
+    await Lesson.updateMany(
+      { course: course._id, moderationStatus: "rejected" },
+      { $set: { moderationStatus: "pending", moderationSource: "", moderationReason: "", moderationStartedAt: null, moderationCheckAfter: null } },
+    );
   }
 
-  course.status = "published";
-  course.publishedAt = new Date();
-  await course.save();
-  return course;
+  const submitted = await Course.findOneAndUpdate(
+    { _id: course._id, status: course.status },
+    { $set: { status: "pending", moderationStatus: "pending", rejectionReason: "", publishedAt: null } },
+    { returnDocument: "after" },
+  );
+  if (!submitted) throw createError("Trạng thái khóa học đã thay đổi. Hãy tải lại trang.", 409);
+  return submitted;
 };
 
 // 6. UNPUBLISH COURSE
 export const unpublishCourse = async (course, user) => {
-  if (course.status !== "published") {
-    throw createError("Khóa học hiện không ở trạng thái đã xuất bản.", 409);
+  if (!["published", "pending"].includes(course.status)) {
+    throw createError("Khóa học hiện không ở trạng thái đã xuất bản hoặc chờ kiểm duyệt.", 409);
   }
 
   if (user.role !== "admin" && course.instructor.toString() !== user.id) {
     throw createError("Bạn không có quyền gỡ xuất bản khóa học này.", 403);
   }
 
-  course.status = "draft";
-  course.publishedAt = null;
-  await course.save();
-  return course;
+  const withdrawn = await Course.findOneAndUpdate(
+    { _id: course._id, status: course.status },
+    { $set: { status: "draft", moderationStatus: "pending", publishedAt: null } },
+    { returnDocument: "after" },
+  );
+  if (!withdrawn) throw createError("Trạng thái khóa học đã thay đổi. Hãy tải lại trang.", 409);
+  return withdrawn;
 };
 
 // 7. UPDATE COURSE
@@ -415,7 +414,7 @@ export const updateCourse = async (course, data, user) => {
   const isAdmin = user.role === "admin";
 
   // Khóa học đã công khai phải được gỡ xuất bản trước khi chỉnh sửa nội dung.
-  if (!isAdmin && course.status !== "draft") {
+  if (course.status === "pending" || (!isAdmin && !["draft", "rejected"].includes(course.status))) {
     throw createError("Vui lòng gỡ xuất bản khóa học trước khi chỉnh sửa.", 403);
   }
 

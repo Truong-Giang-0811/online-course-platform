@@ -1,6 +1,7 @@
 # OrbitLearn AI Service
 
 ## 1. Tổng quan
+venv\Scripts\Activate
 
 AI Service được xây dựng bằng Python và FastAPI, chịu trách nhiệm tiếp
 nhận video bài giảng, trích xuất dữ liệu đa phương tiện và tạo nền tảng
@@ -91,9 +92,15 @@ Khi đánh dấu, ghi lý do và dẫn các chunk tiêu biểu kèm mốc thời
 | Video mẫu giải thích đòn bẩy tài chính bằng ví dụ mua bán bánh mì | `pass` |
 | Dữ liệu trích xuất quá ít để xác định mục đích chính của video | `needs_review` |
 
-Sau khi tạo knowledge chunks, gọi `POST /api/v1/videos/jobs/{job_id}/moderation`
-với header `X-AI-Service-Key` để chạy kiểm duyệt. Kết quả gồm `pass`, `flagged`
-hoặc `needs_review`, lý do và các trích dẫn đã xác minh kèm mốc thời gian.
+Khi khóa học được xuất bản, Node.js xếp hàng kiểm duyệt video Cloudinary qua
+`POST /api/v1/videos/jobs/{job_id}/moderation/start`. AI Service trích xuất nội dung,
+tạo knowledge chunks rồi chạy kiểm duyệt trong nền. Giảng viên và admin có thể
+mở **Xem kiểm duyệt AI** dưới bài học để theo dõi tiến độ, xem kết quả hoặc thử
+lại nếu job lỗi. Kết quả gồm `pass`, `flagged` hoặc `needs_review`, lý do và
+các trích dẫn đã xác minh kèm mốc thời gian.
+
+Có thể gọi `POST /api/v1/videos/jobs/{job_id}/moderation` để chạy kiểm duyệt
+thủ công sau khi đã tạo knowledge chunks. Các API nội bộ dùng header `X-AI-Service-Key`.
 Kết quả được lưu tại `storage/moderation/<job_id>.json`. Dùng
 `GET /api/v1/videos/jobs/{job_id}/moderation` với cùng header để đọc bản đã lưu.
 Nếu dữ liệu bài giảng thay đổi, hãy gọi lại `POST` để làm mới kết quả.
@@ -157,7 +164,7 @@ Mở PowerShell tại thư mục AI Service:
 
 ``` powershell
 py -3.12 -m venv .venv
-venv\Scripts\Activate
+
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```

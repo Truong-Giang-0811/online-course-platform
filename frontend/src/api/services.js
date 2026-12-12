@@ -88,6 +88,12 @@ export const lessonApi = {
   list: (courseId, sectionId) => body(api.get(lessonsPath(courseId, sectionId))),
   get: (courseId, sectionId, lessonId) =>
     body(api.get(`${lessonsPath(courseId, sectionId)}/${lessonId}`)),
+  getModeration: (courseId, sectionId, lessonId) =>
+    body(api.get(`${lessonsPath(courseId, sectionId)}/${lessonId}/ai/moderation`)),
+  retryModeration: (courseId, sectionId, lessonId) =>
+    body(api.post(`${lessonsPath(courseId, sectionId)}/${lessonId}/ai/moderation`)),
+  reviewModeration: (courseId, sectionId, lessonId, payload) =>
+    body(api.patch(`${lessonsPath(courseId, sectionId)}/${lessonId}/moderation`, payload)),
   create: (courseId, sectionId, payload) => body(api.post(lessonsPath(courseId, sectionId), payload)),
   update: (courseId, sectionId, lessonId, payload) =>
     body(api.put(`${lessonsPath(courseId, sectionId)}/${lessonId}`, payload)),

@@ -11,10 +11,9 @@ const validateId = (id, label) => {
   if (!mongoose.isValidObjectId(id)) fail(`${label} không hợp lệ.`);
 };
 
-const checkEditable = (course, user) => {
-  // Đồng bộ chính sách chỉnh sửa nội dung với quản lý khóa học.
-  if (user.role !== "admin" && !["draft", "rejected"].includes(course.status)) {
-    fail("Giảng viên chỉ được chỉnh sửa chương khi khóa học ở trạng thái draft hoặc rejected.", 403);
+const checkEditable = (course) => {
+  if (!["draft", "rejected"].includes(course.status)) {
+    fail("Hãy đưa khóa học về bản nháp trước khi chỉnh sửa chương.", 409);
   }
 };
 
@@ -50,16 +49,16 @@ export const listSections = async (course) => {
     .lean();
 };
 
-export const createSection = async (course, data, user) => {
-  checkEditable(course, user);
+export const createSection = async (course, data) => {
+  checkEditable(course);
   const title = validateTitle(data?.title);
   const count = await normalizeOrders(course._id);
   const section = await Section.create({ course: course._id, title, order: count });
   return section;
 };
 
-export const updateSection = async (course, sectionId, data, user) => {
-  checkEditable(course, user);
+export const updateSection = async (course, sectionId, data) => {
+  checkEditable(course);
   validateId(sectionId, "sectionId");
   const section = await Section.findOne({ _id: sectionId, course: course._id });
   if (!section) fail("Không tìm thấy chương trong khóa học này.", 404);
@@ -69,8 +68,8 @@ export const updateSection = async (course, sectionId, data, user) => {
   return section;
 };
 
-export const deleteSection = async (course, sectionId, user) => {
-  checkEditable(course, user);
+export const deleteSection = async (course, sectionId) => {
+  checkEditable(course);
   validateId(sectionId, "sectionId");
   const section = await Section.findOne({ _id: sectionId, course: course._id });
   if (!section) fail("Không tìm thấy chương trong khóa học này.", 404);
@@ -85,8 +84,8 @@ export const deleteSection = async (course, sectionId, user) => {
 
 // body: { sectionIds: ["id-chuong-1", "id-chuong-2", ...] }
 // Danh sách phải có đủ và chỉ gồm các chương thuộc khóa học này.
-export const reorderSections = async (course, data, user) => {
-  checkEditable(course, user);
+export const reorderSections = async (course, data) => {
+  checkEditable(course);
   const sectionIds = data?.sectionIds;
   if (!Array.isArray(sectionIds)) fail("sectionIds phải là một mảng.");
   const idStrings = sectionIds.map(String);

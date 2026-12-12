@@ -121,9 +121,9 @@ export const getMyCourses = async (req, res) => {
 export const publishCourse = async (req, res) => {
   try {
     const course = await courseService.publishCourse(req.course, req.user);
-    return res.status(200).json({
+    return res.status(202).json({
       success: true,
-      message: "Xuất bản khóa học thành công.",
+      message: "Đã gửi khóa học đi kiểm duyệt.",
       data: course,
     });
   } catch (error) {
@@ -137,7 +137,7 @@ export const unpublishCourse = async (req, res) => {
     const course = await courseService.unpublishCourse(req.course, req.user);
     return res.status(200).json({
       success: true,
-      message: "Gỡ xuất bản khóa học thành công.",
+      message: req.course.status === "pending" ? "Đã rút khóa học về bản nháp." : "Gỡ xuất bản khóa học thành công.",
       data: course,
     });
   } catch (error) {

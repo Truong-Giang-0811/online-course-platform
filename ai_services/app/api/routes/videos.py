@@ -160,6 +160,36 @@ async def get_video_moderation(job_id: str) -> ModerationResult:
 
 
 @router.post(
+    "/jobs/{job_id}/moderation/start",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Xếp hàng trích xuất và kiểm duyệt video",
+    dependencies=[Depends(require_service_key)],
+)
+async def start_video_moderation(job_id: str, background_tasks: BackgroundTasks):
+    jobs = video_ingestion_service.jobs
+    job = video_ingestion_service.get_job(job_id)
+    current_status = job["moderation_status"]
+    if not job.get("file_path"):
+        raise HTTPException(status_code=409, detail="Job chưa có video để kiểm duyệt.")
+    if current_status in {"queued", "processing"}:
+        return {"job_id": job_id, "status": current_status}
+
+    if job["status"] == "extraction_completed":
+        try:
+            await moderation_results.get_moderation(job_id)
+        except HTTPException as exc:
+            if exc.status_code not in {404, 409}:
+                raise
+        else:
+            return {"job_id": job_id, "status": "completed"}
+
+    if jobs.queue_moderation(job_id, current_status):
+        background_tasks.add_task(moderation_results.run_moderation_pipeline, job_id)
+        return {"job_id": job_id, "status": "queued"}
+    return {"job_id": job_id, "status": video_ingestion_service.get_job(job_id)["moderation_status"]}
+
+
+@router.post(
     "/jobs/{job_id}/vision",
     response_model=VisionResult,
     summary="Phân tích khung hình bài giảng bằng Vision",
@@ -171,7 +201,7 @@ async def analyze_video_vision(job_id: str) -> VisionResult:
 
 async def _run_extraction_background(job_id: str):
     try:
-        await extraction_pipeline.extract(job_id)
+        await extraction_pipeline.extract(job_id, reuse_completed=True)
     except Exception:
         logging.exception("Video extraction failed for job %s", job_id)
 

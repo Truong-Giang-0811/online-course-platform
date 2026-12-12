@@ -5,7 +5,7 @@ import { cartApi, courseApi, discoveryApi, enrollmentApi, wishlistApi } from "..
 import Alert from "../components/Alert";
 import Curriculum from "../components/Curriculum";
 import { useAuth } from "../context/auth-context";
-import { COURSE_STATUS_LABELS, formatPrice } from "../utils/constants";
+import { formatPrice, getCourseStatusLabel } from "../utils/constants";
 import "./CourseDetailPage.css";
 
 const getInitial = (value = "") => value.trim().charAt(0).toUpperCase() || "G";
@@ -46,8 +46,29 @@ export default function CourseDetailPage() {
   const isOwner = user?.role === "instructor" &&
     (course?.instructor?._id === user?.id || course?.instructor?._id === user?._id);
   const canManage = Boolean(isAdmin || isOwner);
-  const editable = Boolean(isAdmin || ["draft", "rejected"].includes(course?.status));
+  const editable = canManage && ["draft", "rejected"].includes(course?.status);
+  const reviewing = canManage && course?.status === "pending";
   const tagNames = useMemo(() => (course?.tags || []).map((tag) => tag?.name).filter(Boolean), [course]);
+
+  useEffect(() => {
+    if (!reviewing) return;
+    let stopped = false;
+    let timer;
+    const refresh = async () => {
+      try {
+        const { data } = await courseApi.get(id);
+        if (stopped) return;
+        setCourse(data);
+        if (data.status !== "pending") return;
+      } catch (err) {
+        if (stopped) return;
+        setError(getErrorMessage(err, "Không thể tải trạng thái kiểm duyệt."));
+      }
+      timer = setTimeout(refresh, 5000);
+    };
+    timer = setTimeout(refresh, 5000);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [id, reviewing, reloadKey]);
 
   const run = async (action) => {
     setError("");
@@ -123,7 +144,7 @@ export default function CourseDetailPage() {
 
   const instructorName = course.instructor?.fullName || "Giảng viên OrbitLearn";
   const categoryName = course.category?.name || "Chưa phân loại";
-  const statusLabel = COURSE_STATUS_LABELS[course.status] || course.status;
+  const statusLabel = getCourseStatusLabel(course);
 
   return (
     <div className="course-detail-page">
@@ -151,8 +172,8 @@ export default function CourseDetailPage() {
           {canManage && (
             <div className="course-detail-management-actions">
               {editable && <Link className="btn btn-primary" to={`/courses/${course._id}/edit`}>Chỉnh sửa khóa học</Link>}
-              {course.status === "published"
-                ? <button className="btn" disabled={busy} onClick={() => run(() => courseApi.unpublish(course._id))}>Gỡ xuất bản</button>
+              {course.status === "published" || reviewing
+                ? <button className="btn" disabled={busy} onClick={() => run(() => courseApi.unpublish(course._id))}>{reviewing ? "Rút về bản nháp" : "Gỡ xuất bản"}</button>
                 : <button className="btn btn-primary" disabled={busy} onClick={() => run(() => courseApi.publish(course._id))}>Xuất bản khóa học</button>}
               {(isAdmin || course.status === "draft") && <button className="btn btn-danger" disabled={busy} onClick={handleDelete}>Xóa</button>}
             </div>
@@ -161,6 +182,8 @@ export default function CourseDetailPage() {
             <div className="course-detail-enrollment-actions">
               {enrollmentInfo?.canAccess ? (
                 <button className="btn btn-primary" onClick={() => navigate(`/learn/${course._id}`)}>Vào học ngay</button>
+              ) : ["pending", "rejected"].includes(course.status) ? (
+                <p className="course-detail-access-message">Nội dung khóa học đang được xem xét trước khi mở cho học viên.</p>
               ) : enrollmentInfo?.status === "revoked" || enrollmentInfo?.status === "refunded" ? (
                 <p className="course-detail-access-message">Quyền học của bạn hiện không còn hiệu lực. Vui lòng liên hệ quản trị viên.</p>
               ) : course.price === 0 ? (
@@ -168,8 +191,7 @@ export default function CourseDetailPage() {
               ) : (
                 <button className="btn btn-primary" disabled={busy} onClick={() => handleShoppingAction(() => cartApi.add(course._id), "Đã thêm khóa học vào giỏ hàng.")}>Thêm vào giỏ hàng</button>
               )}
-              {course.price > 0 && <button className="btn" disabled={busy} onClick={() => handleShoppingAction(() => wishlistApi.add(course._id), "Đã thêm khóa học vào danh sách yêu thích.")}>♡ Yêu thích</button>}
-              {course.price === 0 && <button className="btn" disabled={busy} onClick={() => handleShoppingAction(() => wishlistApi.add(course._id), "Đã thêm khóa học vào danh sách yêu thích.")}>♡ Yêu thích</button>}
+              {course.status === "published" && <button className="btn" disabled={busy} onClick={() => handleShoppingAction(() => wishlistApi.add(course._id), "Đã thêm khóa học vào danh sách yêu thích.")}>♡ Yêu thích</button>}
             </div>
           )}
         </div>
@@ -187,6 +209,7 @@ export default function CourseDetailPage() {
 
       <Alert type="success">{notice}</Alert>
       <Alert>{error}</Alert>
+      {canManage && course.status === "rejected" && <Alert>{course.rejectionReason}</Alert>}
 
       <div className="course-detail-content-grid">
         <main className="course-detail-main">
@@ -209,14 +232,14 @@ export default function CourseDetailPage() {
                 <h2>Nội dung khóa học</h2>
                 <p>Quản lý chương, bài học và tài liệu trong khóa học.</p>
               </div>
-              <Curriculum courseId={course._id} editable={editable} />
+              <Curriculum courseId={course._id} editable={editable} reviewing={reviewing} canReview={reviewing && isAdmin} />
             </section>
           ) : (
             <section className="course-detail-panel course-detail-curriculum-notice">
               <div className="course-detail-notice-icon">▤</div>
               <div>
                 <h2>Nội dung chương trình học</h2>
-                <p>{enrollmentInfo?.canAccess ? "Bạn đã có quyền học khóa học này. Mở khu vực học tập để xem chương, bài học và tài liệu." : "Đăng ký khóa học miễn phí để mở quyền truy cập chương trình học. Với khóa học có phí, bạn có thể lưu vào giỏ hàng hoặc danh sách yêu thích. Tạo đơn hàng và thanh toán sẽ được triển khai ở Phase 10–11."}</p>
+                <p>{enrollmentInfo?.canAccess ? "Mở khu vực học tập để xem chương, bài học và tài liệu." : ["pending", "rejected"].includes(course.status) ? "Bài học sẽ hiển thị sau khi khóa học được duyệt." : "Đăng ký để xem chương, bài học và tài liệu."}</p>
                 {enrollmentInfo?.canAccess && <button className="btn btn-primary" onClick={() => navigate(`/learn/${course._id}`)}>Mở nội dung học tập</button>}
               </div>
             </section>

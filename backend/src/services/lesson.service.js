@@ -7,9 +7,9 @@ const fail = (message, statusCode = 400) => {
   throw error;
 };
 
-const checkEditable = (course, user) => {
-  if (user.role !== "admin" && !["draft", "rejected"].includes(course.status)) {
-    fail("Giảng viên chỉ được sửa bài học khi khóa học ở trạng thái draft hoặc rejected.", 403);
+const checkEditable = (course) => {
+  if (!["draft", "rejected"].includes(course.status)) {
+    fail("Hãy đưa khóa học về bản nháp trước khi chỉnh sửa bài học.", 409);
   }
 };
 
@@ -24,9 +24,14 @@ const findSection = async (course, sectionId) => {
   return section;
 };
 
-const findLesson = async (course, section, lessonId) => {
+const studentLessonFields = "-aiJobId -aiVideoPublicId -moderationReason -moderationSource -moderationStartedAt -moderationCheckAfter";
+
+const findLesson = async (course, section, lessonId, student = false) => {
   checkId(lessonId, "lessonId");
-  const lesson = await Lesson.findOne({ _id: lessonId, course: course._id, section: section._id });
+  const filter = { _id: lessonId, course: course._id, section: section._id };
+  if (student) filter.moderationStatus = "approved";
+  const query = Lesson.findOne(filter);
+  const lesson = await (student ? query.select(studentLessonFields) : query);
   if (!lesson) fail("Không tìm thấy bài học trong chương này.", 404);
   return lesson;
 };
@@ -109,8 +114,12 @@ const parseData = (data, creating = false) => {
   return result;
 };
 
-const list = (courseId, sectionId) => Lesson.find({ course: courseId, section: sectionId })
-  .sort({ order: 1, createdAt: 1, _id: 1 }).lean();
+const list = (courseId, sectionId, student = false) => {
+  const filter = { course: courseId, section: sectionId };
+  if (student) filter.moderationStatus = "approved";
+  const query = Lesson.find(filter).sort({ order: 1, createdAt: 1, _id: 1 });
+  return (student ? query.select(studentLessonFields) : query).lean();
+};
 
 const normalizeOrders = async (courseId, sectionId) => {
   const lessons = await Lesson.find({ course: courseId, section: sectionId })
@@ -122,35 +131,54 @@ const normalizeOrders = async (courseId, sectionId) => {
   return lessons.length;
 };
 
-export const listLessons = async (course, sectionId) => {
+export const listLessons = async (course, sectionId, user) => {
   const section = await findSection(course, sectionId);
-  return list(course._id, section._id);
+  return list(course._id, section._id, user.role === "student");
 };
 
-export const getLessonById = async (course, sectionId, lessonId) => {
+export const getLessonById = async (course, sectionId, lessonId, user) => {
   const section = await findSection(course, sectionId);
-  return findLesson(course, section, lessonId);
+  return findLesson(course, section, lessonId, user.role === "student");
 };
 
-export const createLesson = async (course, sectionId, data, user) => {
-  checkEditable(course, user);
+export const resetLessonModerationAfterRetry = (lesson) => Lesson.updateOne(
+  { _id: lesson._id, updatedAt: lesson.updatedAt, moderationStatus: "needs_review" },
+  { $set: {
+    moderationStatus: "pending", moderationReason: "", moderationSource: "",
+    moderationStartedAt: null, moderationCheckAfter: null,
+  } },
+);
+
+export const createLesson = async (course, sectionId, data) => {
+  checkEditable(course);
   const section = await findSection(course, sectionId);
   const values = parseData(data, true);
   const nextOrder = await normalizeOrders(course._id, section._id);
   return Lesson.create({ ...values, course: course._id, section: section._id, order: nextOrder });
 };
 
-export const updateLesson = async (course, sectionId, lessonId, data, user) => {
-  checkEditable(course, user);
+export const updateLesson = async (course, sectionId, lessonId, data) => {
+  checkEditable(course);
   const section = await findSection(course, sectionId);
   const lesson = await findLesson(course, section, lessonId);
   const values = parseData(data);
   lesson.set(values);
+  if (lesson.isModified(["videoUrl", "videoProvider", "videoPublicId"])) {
+    lesson.set({ aiJobId: "", aiVideoPublicId: "" });
+  }
+  if (lesson.isModified()) {
+    const reset = {
+      moderationStatus: "pending", moderationSource: "", moderationReason: "",
+      moderationStartedAt: null, moderationCheckAfter: null,
+    };
+    lesson.set(reset);
+    Object.keys(reset).forEach((field) => lesson.markModified(field));
+  }
   return lesson.save();
 };
 
-export const deleteLesson = async (course, sectionId, lessonId, user) => {
-  checkEditable(course, user);
+export const deleteLesson = async (course, sectionId, lessonId) => {
+  checkEditable(course);
   const section = await findSection(course, sectionId);
   const lesson = await findLesson(course, section, lessonId);
   const [progress, questions] = await Promise.all([
@@ -165,8 +193,8 @@ export const deleteLesson = async (course, sectionId, lessonId, user) => {
   return { lessonId: lesson._id };
 };
 
-export const reorderLessons = async (course, sectionId, data, user) => {
-  checkEditable(course, user);
+export const reorderLessons = async (course, sectionId, data) => {
+  checkEditable(course);
   const section = await findSection(course, sectionId);
   const lessonIds = data?.lessonIds;
   if (!Array.isArray(lessonIds) || lessonIds.some((id) => typeof id !== "string" || !mongoose.isValidObjectId(id))) {
