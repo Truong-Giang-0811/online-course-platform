@@ -154,21 +154,15 @@ const validatePrice = (price) => {
 
 // 1. CREATE COURSE
 export const createCourse = async (data, user) => {
-  let instructorId;
 
-  if (user.role === "instructor") {
-    // Instructor chỉ được tạo khóa học cho chính mình.
-    instructorId = await validateInstructor(user.id);
-  } else if (user.role === "admin") {
-    // Admin phải chỉ định Instructor phụ trách khóa học.
-    if (!data.instructor) {
-      throw createError("Vui lòng cung cấp Instructor ID.");
-    }
-
-    instructorId = await validateInstructor(data.instructor);
-  } else {
-    throw createError("Bạn không có quyền tạo khóa học.", 403);
+  if (user.role !== "instructor") {
+    throw createError(
+      "Chỉ giảng viên mới được tạo khóa học.",
+      403
+    );
   }
+
+  const instructorId = await validateInstructor(user.id);
 
   const title = data.title?.trim();
   const description = data.description?.trim();
@@ -212,6 +206,15 @@ export const getCourses = async (query, user) => {
     if (query.status) {
       filter.status = query.status;
     }
+  }
+  // Chỉ Admin được lọc khóa học theo giảng viên.
+  // Instructor luôn chỉ xem khóa học của chính mình.
+  if (query.instructor && user.role === "admin") {
+    if (!isValidId(query.instructor)) {
+      throw createError("Instructor ID không hợp lệ.");
+    }
+
+    filter.instructor = query.instructor;
   }
 
   // Instructor chỉ xem khóa học của mình.
@@ -411,11 +414,17 @@ export const unpublishCourse = async (course, user) => {
 // 7. UPDATE COURSE
 // course được lấy từ req.course bởi requireCourseOwner.
 export const updateCourse = async (course, data, user) => {
-  const isAdmin = user.role === "admin";
-
-  // Khóa học đã công khai phải được gỡ xuất bản trước khi chỉnh sửa nội dung.
-  if (course.status === "pending" || (!isAdmin && !["draft", "rejected"].includes(course.status))) {
-    throw createError("Vui lòng gỡ xuất bản khóa học trước khi chỉnh sửa.", 403);
+  if (
+    user.role !== "instructor" ||
+    String(course.instructor) !== String(user.id)
+  ) {
+    throw createError(
+      "Chỉ giảng viên sở hữu mới được chỉnh sửa khóa học.",
+      403
+    );
+  }
+  if (!["draft", "rejected"].includes(course.status)) {
+    throw createError("Hãy đưa khóa học về bản nháp trước khi chỉnh sửa.", 409);
   }
 
   const allowedFields = [

@@ -23,21 +23,19 @@ import {
 
 const router = Router();
 
-// Quản lý chương thuộc khóa học
+// Các API chương và bài học tự kiểm tra quyền.
 router.use("/:courseId/sections", sectionRoutes);
 
-// Tạo khóa học
-// Instructor phải có hồ sơ, không cần Admin xét duyệt.
+// Chỉ giảng viên được tạo khóa học.
 router.post(
   "/",
   authenticate,
-  authorize("instructor", "admin"),
+  authorize("instructor"),
   requireInstructorProfile,
   createCourse
 );
 
-// Danh sách khóa học của giảng viên
-// Đặt trước /:id
+// Khóa học của giảng viên.
 router.get(
   "/mine",
   authenticate,
@@ -45,7 +43,8 @@ router.get(
   getMyCourses
 );
 
-// Danh sách khóa học
+// Admin được xem toàn bộ.
+// Instructor và Student theo quyền hiện có.
 router.get(
   "/",
   authenticate,
@@ -53,7 +52,7 @@ router.get(
   getCourses
 );
 
-// Xuất bản khóa học
+// Admin hoặc giảng viên sở hữu được quản lý xuất bản.
 router.patch(
   "/:id/publish",
   authenticate,
@@ -62,7 +61,6 @@ router.patch(
   publishCourse
 );
 
-// Gỡ xuất bản khóa học
 router.patch(
   "/:id/unpublish",
   authenticate,
@@ -71,7 +69,7 @@ router.patch(
   unpublishCourse
 );
 
-// Chi tiết khóa học
+// Admin vẫn được xem chi tiết mọi khóa học.
 router.get(
   "/:id",
   authenticate,
@@ -79,16 +77,16 @@ router.get(
   getCourseById
 );
 
-// Cập nhật khóa học
+// Chỉ giảng viên sở hữu được chỉnh sửa.
 router.put(
   "/:id",
   authenticate,
-  authorize("instructor", "admin"),
+  authorize("instructor"),
   requireCourseOwner,
   updateCourse
 );
 
-// Xóa khóa học
+// Giữ quyền xử lý/xóa khóa học cho Admin.
 router.delete(
   "/:id",
   authenticate,

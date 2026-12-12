@@ -11,6 +11,7 @@ const validateId = (id, label) => {
   if (!mongoose.isValidObjectId(id)) fail(`${label} không hợp lệ.`);
 };
 
+
 const checkEditable = (course) => {
   if (!["draft", "rejected"].includes(course.status)) {
     fail("Hãy đưa khóa học về bản nháp trước khi chỉnh sửa chương.", 409);

@@ -1,0 +1,754 @@
+
+/* ===================================================
+   CGNDEMY — COURSE FORM
+   Tạo và chỉnh sửa khóa học
+   =================================================== */
+
+.cgn-course-editor {
+  --editor-accent: #16835b;
+  --editor-hover: #0c6746;
+  --editor-soft: #e8f6ee;
+  --editor-border: #e2ece5;
+  --editor-text: #263d34;
+  --editor-muted: #778b80;
+  --editor-surface: #ffffff;
+
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  min-width: 0;
+  padding-bottom: 32px;
+  color: var(--editor-text);
+}
+
+/* Admin */
+
+.role-admin .cgn-course-editor {
+  --editor-accent: #7569c8;
+  --editor-hover: #594eaa;
+  --editor-soft: #f0eefb;
+  --editor-border: #e8e6f1;
+  --editor-text: #302f43;
+  --editor-muted: #858395;
+}
+
+/* ===================================================
+   BREADCRUMB
+   =================================================== */
+
+.cgn-course-editor-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: var(--editor-muted);
+  font-size: 12px;
+}
+
+.cgn-course-editor-breadcrumb a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--editor-accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.cgn-course-editor-breadcrumb a:hover {
+  color: var(--editor-hover);
+}
+
+.cgn-course-editor-breadcrumb strong {
+  color: var(--editor-text);
+  font-weight: 700;
+}
+
+/* ===================================================
+   PAGE HEADING
+   =================================================== */
+
+.cgn-course-editor-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cgn-course-editor-heading h1 {
+  margin: 0;
+  color: var(--editor-text);
+  font-size: clamp(24px, 2.2vw, 29px);
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.cgn-course-editor-heading p {
+  margin: 0;
+  color: var(--editor-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* ===================================================
+   TWO-COLUMN LAYOUT
+   =================================================== */
+
+.cgn-course-editor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  align-items: start;
+  gap: 21px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+
+.cgn-course-editor-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.cgn-course-editor-aside {
+  position: sticky;
+  top: 94px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* ===================================================
+   FORM CARDS
+   =================================================== */
+
+.cgn-course-editor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+
+  width: 100%;
+  min-width: 0;
+  padding: 24px;
+
+  border: 1px solid var(--editor-border);
+  border-radius: 16px;
+  background: var(--editor-surface);
+
+  box-shadow: 0 6px 22px rgba(23, 66, 47, 0.035);
+}
+
+.cgn-course-editor-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 0;
+
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--editor-border);
+}
+
+.cgn-course-editor-icon {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+
+  border-radius: 12px;
+  background: var(--editor-soft);
+  color: var(--editor-accent);
+}
+
+.cgn-course-editor-card-heading > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.cgn-course-editor-card-heading h2 {
+  margin: 0 0 5px;
+
+  color: var(--editor-text);
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.45;
+}
+
+.cgn-course-editor-card-heading p {
+  margin: 0;
+  color: var(--editor-muted);
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+/* ===================================================
+   FORM FIELDS
+   =================================================== */
+
+.cgn-course-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.cgn-course-editor-field > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  width: fit-content;
+
+  color: var(--editor-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.cgn-course-editor-field > label b {
+  color: #d84e4e;
+  font-weight: 800;
+}
+
+.cgn-course-editor-field input:not([type="checkbox"]),
+.cgn-course-editor-field select,
+.cgn-course-editor-field textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+
+  padding: 11px 13px;
+
+  border: 1px solid var(--editor-border);
+  border-radius: 10px;
+
+  outline: none;
+  background: var(--editor-surface);
+  color: var(--editor-text);
+
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.cgn-course-editor-field input:not([type="checkbox"]),
+.cgn-course-editor-field select {
+  min-height: 44px;
+}
+
+.cgn-course-editor-field textarea {
+  min-height: 170px;
+  resize: vertical;
+}
+
+.cgn-course-editor-field input::placeholder,
+.cgn-course-editor-field textarea::placeholder {
+  color: #9baaa1;
+}
+
+.cgn-course-editor-field input:focus,
+.cgn-course-editor-field select:focus,
+.cgn-course-editor-field textarea:focus {
+  border-color: var(--editor-accent);
+
+  box-shadow: 0 0 0 3px
+    color-mix(
+      in srgb,
+      var(--editor-accent) 12%,
+      transparent
+    );
+}
+
+.cgn-course-editor-field input:disabled,
+.cgn-course-editor-field select:disabled,
+.cgn-course-editor-field textarea:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+  background: #f7f8f7;
+}
+
+.cgn-course-editor-field small {
+  color: var(--editor-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* ===================================================
+   COVER IMAGE UPLOAD
+   =================================================== */
+
+.cgn-course-editor-upload {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cgn-course-editor-upload > span {
+  color: var(--editor-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.cgn-course-editor-preview {
+  position: relative;
+
+  width: 100%;
+  max-width: 520px;
+  overflow: hidden;
+
+  border: 1px solid var(--editor-border);
+  border-radius: 13px;
+
+  background: var(--editor-soft);
+}
+
+.cgn-course-editor-preview img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.cgn-course-editor-preview button {
+  display: block;
+  width: 100%;
+  padding: 11px;
+
+  border: 0;
+  border-top: 1px solid var(--editor-border);
+
+  background: var(--editor-surface);
+  color: #b44646;
+
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cgn-course-editor-preview button:hover {
+  background: #fff1f1;
+}
+
+.cgn-course-editor-no-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 10px;
+
+  width: 100%;
+  max-width: 520px;
+  min-height: 190px;
+  padding: 25px;
+
+  border: 1px dashed
+    color-mix(
+      in srgb,
+      var(--editor-accent) 40%,
+      var(--editor-border)
+    );
+
+  border-radius: 13px;
+  background: var(--editor-soft);
+  color: var(--editor-accent);
+  text-align: center;
+}
+
+.cgn-course-editor-no-image strong {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.cgn-course-editor-no-image span {
+  color: var(--editor-muted);
+  font-size: 12px;
+}
+
+/* ===================================================
+   TAG SELECTION
+   =================================================== */
+
+.cgn-course-editor-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.cgn-course-editor-tag {
+  display: inline-flex;
+  align-items: center;
+  flex-direction: row;
+  gap: 8px;
+
+  width: auto;
+  padding: 9px 12px;
+
+  border: 1px solid var(--editor-border);
+  border-radius: 9px;
+
+  background: var(--editor-surface);
+  color: var(--editor-muted);
+
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cgn-course-editor-tag.selected {
+  border-color: var(--editor-accent);
+  background: var(--editor-soft);
+  color: var(--editor-accent);
+}
+
+.cgn-course-editor-tag input[type="checkbox"] {
+  flex: 0 0 15px;
+
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+
+  accent-color: var(--editor-accent);
+  cursor: pointer;
+}
+
+.cgn-course-editor-tag span {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.cgn-course-editor-muted {
+  margin: 0;
+  color: var(--editor-muted);
+  font-size: 12px;
+}
+
+/* ===================================================
+   INSTRUCTOR PICKER — ADMIN
+   =================================================== */
+
+.cgn-course-editor-instructors {
+  padding-top: 18px;
+  border-top: 1px solid var(--editor-border);
+}
+
+.cgn-course-editor-instructor-search {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 0;
+}
+
+.cgn-course-editor-instructor-search input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cgn-course-editor-instructor-search button {
+  display: grid;
+  place-items: center;
+
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+
+  border: 1px solid var(--editor-border);
+  border-radius: 10px;
+
+  background: var(--editor-soft);
+  color: var(--editor-accent);
+  cursor: pointer;
+}
+
+.cgn-course-editor-instructor-search button:hover:not(:disabled) {
+  border-color: var(--editor-accent);
+}
+
+.cgn-course-editor-instructor-search button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* ===================================================
+   STATUS / HELP TEXT
+   =================================================== */
+
+.cgn-course-editor-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  padding: 13px 14px;
+
+  border: 1px solid var(--editor-border);
+  border-radius: 10px;
+
+  background: var(--editor-soft);
+  color: var(--editor-accent);
+}
+
+.cgn-course-editor-status span {
+  color: var(--editor-text);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.cgn-course-editor-status strong {
+  font-weight: 800;
+}
+
+.cgn-course-editor-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+
+  padding: 16px;
+
+  border: 1px solid var(--editor-border);
+  border-radius: 12px;
+
+  background: var(--editor-soft);
+  color: var(--editor-accent);
+}
+
+.cgn-course-editor-tip svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cgn-course-editor-tip p {
+  margin: 0;
+
+  color: var(--editor-text);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+/* ===================================================
+   PUBLISHED COURSE WARNING
+   =================================================== */
+
+.cgn-course-editor-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+
+  padding: 18px 20px;
+
+  border: 1px solid #ebd8ad;
+  border-radius: 12px;
+
+  background: #fff9eb;
+  color: #a27320;
+}
+
+.cgn-course-editor-warning > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.cgn-course-editor-warning strong {
+  display: block;
+  margin-bottom: 7px;
+
+  color: #8e621b;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.cgn-course-editor-warning p {
+  margin: 0 0 8px;
+
+  color: #99752f;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.cgn-course-editor-warning a {
+  color: #8e621b;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: underline;
+}
+
+/* ===================================================
+   BUTTONS
+   =================================================== */
+
+.cgn-course-editor-submit,
+.cgn-course-editor-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  width: 100%;
+  min-height: 45px;
+  padding: 11px 16px;
+
+  border-radius: 10px;
+
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+  text-decoration: none;
+
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.cgn-course-editor-submit {
+  border: 1px solid var(--editor-accent);
+  background: var(--editor-accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.cgn-course-editor-submit:hover:not(:disabled) {
+  border-color: var(--editor-hover);
+  background: var(--editor-hover);
+  color: #ffffff;
+}
+
+.cgn-course-editor-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cgn-course-editor-cancel {
+  border: 1px solid var(--editor-border);
+  background: var(--editor-surface);
+  color: var(--editor-text);
+}
+
+.cgn-course-editor-cancel:hover {
+  border-color: var(--editor-accent);
+  color: var(--editor-accent);
+}
+
+/* ===================================================
+   LOADING
+   =================================================== */
+
+.cgn-course-editor-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+
+  min-height: 260px;
+
+  color: #778b80;
+  font-size: 13px;
+}
+
+.cgn-course-editor-spin {
+  animation: cgn-course-editor-rotate 1s linear infinite;
+}
+
+@keyframes cgn-course-editor-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ===================================================
+   DARK MODE
+   =================================================== */
+
+.dark .cgn-course-editor {
+  --editor-text: var(--foreground);
+  --editor-muted: var(--muted-foreground);
+  --editor-border: var(--border);
+  --editor-surface: var(--card);
+}
+
+.dark .cgn-course-editor-field input:disabled,
+.dark .cgn-course-editor-field select:disabled,
+.dark .cgn-course-editor-field textarea:disabled {
+  background: var(--muted);
+}
+
+.dark .cgn-course-editor-warning {
+  background: #3c3326;
+  border-color: #625036;
+}
+
+.dark .cgn-course-editor-warning strong,
+.dark .cgn-course-editor-warning p,
+.dark .cgn-course-editor-warning a {
+  color: #f3d5a2;
+}
+
+/* ===================================================
+   RESPONSIVE
+   =================================================== */
+
+@media (max-width: 1100px) {
+  .cgn-course-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cgn-course-editor-aside {
+    position: static;
+  }
+}
+
+@media (max-width: 650px) {
+  .cgn-course-editor {
+    gap: 18px;
+  }
+
+  .cgn-course-editor-heading h1 {
+    font-size: 24px;
+  }
+
+  .cgn-course-editor-layout {
+    gap: 16px;
+  }
+
+  .cgn-course-editor-card {
+    padding: 18px;
+    gap: 18px;
+  }
+
+  .cgn-course-editor-card-heading {
+    align-items: flex-start;
+  }
+
+  .cgn-course-editor-card-heading h2 {
+    font-size: 15px;
+  }
+
+  .cgn-course-editor-warning {
+    padding: 15px;
+  }
+
+  .cgn-course-editor-instructor-search {
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cgn-course-editor-spin {
+    animation: none;
+  }
+
+  .cgn-course-editor-submit,
+  .cgn-course-editor-cancel {
+    transition: none;
+  }
+}

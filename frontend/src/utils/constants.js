@@ -13,6 +13,14 @@ export const getCourseStatusLabel = (course) => {
   return COURSE_STATUS_LABELS[course.status] || course.status;
 };
 
+export const isEditableCourseStatus = (status) => ["draft", "rejected"].includes(status);
+
+export const getCoursePublicationAction = (status) => {
+  if (status === "pending") return { withdraw: true, label: "Rút về bản nháp" };
+  if (status === "published") return { withdraw: true, label: "Gỡ xuất bản" };
+  return { withdraw: false, label: "Gửi kiểm duyệt" };
+};
+
 export const RESOURCE_TYPES = ["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "zip", "rar", "txt", "other"];
 
 // Khớp với upload.middleware.js của backend.

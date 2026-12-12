@@ -11,6 +11,7 @@ import { GraduationCap } from "lucide-react";
 
 import { useAuth } from "../context/auth-context";
 import { ROLE_LABELS } from "../utils/constants";
+import "./WorkspaceTheme.css";
 
 // ============================================================
 // MENU THEO VAI TRÒ
@@ -189,9 +190,9 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // ----------------------------------------------------------
+  // ==========================================================
   // ĐĂNG XUẤT
-  // ----------------------------------------------------------
+  // ==========================================================
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -201,8 +202,7 @@ export default function Layout() {
     try {
       await logout();
     } catch (error) {
-      // AuthProvider vẫn xóa token trong finally.
-      // Đảm bảo người dùng luôn quay về trang đăng nhập.
+      // AuthProvider xóa token trong finally.
       console.error(
         "Logout request failed:",
         error
@@ -217,9 +217,9 @@ export default function Layout() {
     }
   };
 
-  // ----------------------------------------------------------
+  // ==========================================================
   // GIAO DIỆN KHÁCH CHƯA ĐĂNG NHẬP
-  // ----------------------------------------------------------
+  // ==========================================================
 
   if (!user) {
     return (
@@ -265,9 +265,9 @@ export default function Layout() {
     );
   }
 
-  // ----------------------------------------------------------
-  // GIAO DIỆN NGƯỜI DÙNG ĐÃ ĐĂNG NHẬP
-  // ----------------------------------------------------------
+  // ==========================================================
+  // GIAO DIỆN ĐÃ ĐĂNG NHẬP
+  // ==========================================================
 
   const menu = menuByRole[user.role] || [];
 
@@ -286,10 +286,8 @@ export default function Layout() {
     .toUpperCase();
 
   return (
-    <div className="app-shell">
-      {/* ============================================= */}
-      {/* MOBILE MENU OVERLAY */}
-      {/* ============================================= */}
+    <div className={`app-shell role-${user.role}`}>
+      {/* MOBILE OVERLAY */}
 
       {menuOpen && (
         <button
@@ -300,9 +298,7 @@ export default function Layout() {
         />
       )}
 
-      {/* ============================================= */}
       {/* SIDEBAR */}
-      {/* ============================================= */}
 
       <aside
         className={`sidebar ${
@@ -339,9 +335,7 @@ export default function Layout() {
               key={item.to}
               to={item.to}
               end
-              onClick={() =>
-                setMenuOpen(false)
-              }
+              onClick={() => setMenuOpen(false)}
               className={({ isActive }) =>
                 `sidebar-link ${
                   isActive ? "active" : ""
@@ -391,9 +385,7 @@ export default function Layout() {
         </div>
       </aside>
 
-      {/* ============================================= */}
       {/* MAIN CONTENT */}
-      {/* ============================================= */}
 
       <div className="main-column">
         {/* TOPBAR */}
@@ -402,9 +394,7 @@ export default function Layout() {
           <button
             type="button"
             className="mobile-menu-button"
-            onClick={() =>
-              setMenuOpen(true)
-            }
+            onClick={() => setMenuOpen(true)}
             aria-label="Mở menu"
           >
             ☰

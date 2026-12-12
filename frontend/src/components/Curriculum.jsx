@@ -1,198 +1,442 @@
+
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Play,
+  Plus,
+  Trash2,
+} from "lucide-react";
+
 import { getErrorMessage } from "../api/client";
 import { lessonApi, sectionApi } from "../api/services";
+import { formatDuration } from "../utils/constants";
+import { getYouTubeId } from "../utils/youtube";
 import Alert from "./Alert";
 import LessonForm from "./LessonForm";
 import LessonModeration from "./LessonModeration";
-import { formatDuration } from "../utils/constants";
-import { getYouTubeId } from "../utils/youtube";
+import "./Curriculum.css";
 
-// Hoán đổi phần tử index với index + delta, trả về mảng ID theo thứ tự mới.
 const moveIds = (items, index, delta) => {
   const ids = items.map((item) => item._id);
   const target = index + delta;
+
   if (target < 0 || target >= ids.length) return null;
-  [ids[index], ids[target]] = [ids[target], ids[index]];
+
+  [ids[index], ids[target]] = [
+    ids[target],
+    ids[index],
+  ];
+
   return ids;
 };
 
-function SectionItem({ courseId, section, index, total, editable, reviewing, canReview, onChanged, onError, onMove }) {
+function SectionItem({
+  courseId,
+  section,
+  index,
+  total,
+  editable,
+  reviewing,
+  canReview,
+  onChanged,
+  onError,
+  onMove,
+}) {
   const [lessons, setLessons] = useState([]);
   const [open, setOpen] = useState(true);
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState(section.title);
-  // null: không mở form; "new": thêm bài học; lessonId: sửa bài học.
   const [lessonFormFor, setLessonFormFor] = useState(null);
-
+  const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const loadLessons = () => setReloadKey((key) => key + 1);
+
+  const reload = () => setReloadKey((value) => value + 1);
 
   useEffect(() => {
-    let ignore = false;
+    let cancelled = false;
     let timer;
-    const refresh = async () => {
+
+    const load = async () => {
       try {
-        const { data } = await lessonApi.list(courseId, section._id);
-        if (!ignore) setLessons(data);
-      } catch (err) {
-        if (!ignore) onError(getErrorMessage(err));
+        const response = await lessonApi.list(
+          courseId,
+          section._id
+        );
+
+        if (!cancelled) {
+          setLessons(response.data || []);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          onError(getErrorMessage(error));
+        }
       }
-      if (!ignore && reviewing) timer = setTimeout(refresh, 5000);
+      if (!cancelled && reviewing) timer = setTimeout(load, 5000);
     };
-    refresh();
+
+    load();
+
     return () => {
-      ignore = true;
+      cancelled = true;
       clearTimeout(timer);
     };
   }, [courseId, section._id, onError, reloadKey, reviewing]);
 
-  const run = async (action, after = loadLessons) => {
+  const run = async (action, after = reload) => {
+    if (busy) return false;
+
+    setBusy(true);
+    onError("");
+
     try {
       await action();
-      await after();
-    } catch (err) {
-      onError(getErrorMessage(err));
+      after();
+      return true;
+    } catch (error) {
+      onError(getErrorMessage(error));
+      return false;
+    } finally {
+      setBusy(false);
     }
   };
 
-  const saveTitle = async (e) => {
-    e.preventDefault();
-    await run(() => sectionApi.update(courseId, section._id, { title }), onChanged);
-    setRenaming(false);
+  const saveTitle = async (event) => {
+    event.preventDefault();
+
+    if (!title.trim()) {
+      onError("Tên chương không được để trống.");
+      return;
+    }
+
+    const success = await run(
+      () =>
+        sectionApi.update(courseId, section._id, {
+          title: title.trim(),
+        }),
+      onChanged
+    );
+
+    if (success) setRenaming(false);
+  };
+
+  const handleDeleteSection = () => {
+    if (
+      !window.confirm(
+        `Xóa chương "${section.title}" và các bài học bên trong?`
+      )
+    ) {
+      return;
+    }
+
+    run(
+      () => sectionApi.remove(courseId, section._id),
+      onChanged
+    );
+  };
+
+  const handleSaveLesson = async (lesson, payload) => {
+    if (lesson) {
+      await lessonApi.update(
+        courseId,
+        section._id,
+        lesson._id,
+        payload
+      );
+    } else {
+      await lessonApi.create(
+        courseId,
+        section._id,
+        payload
+      );
+    }
+
+    setLessonFormFor(null);
+    reload();
   };
 
   return (
-    <li className="section-item">
-      <div className="section-head">
+    <article className="cgn-curriculum-section">
+      <div className="cgn-curriculum-section-head">
         {renaming ? (
-          <form className="inline-form" onSubmit={saveTitle}>
-            <input aria-label="Tên chương" value={title} maxLength={180} onChange={(e) => setTitle(e.target.value)} />
-            <button className="btn btn-sm btn-primary">Lưu</button>
-            <button type="button" className="btn btn-sm" onClick={() => setRenaming(false)}>
+          <form
+            className="cgn-curriculum-rename"
+            onSubmit={saveTitle}
+          >
+            <input
+              aria-label="Tên chương"
+              maxLength={180}
+              value={title}
+              onChange={(event) =>
+                setTitle(event.target.value)
+              }
+            />
+
+            <button
+              type="submit"
+              className="btn btn-sm btn-primary"
+              disabled={busy}
+            >
+              Lưu
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setRenaming(false);
+                setTitle(section.title);
+              }}
+            >
               Hủy
             </button>
           </form>
         ) : (
-          <button type="button" className="section-title" onClick={() => setOpen(!open)}>
-            {open ? "▾" : "▸"} Chương {index + 1}: {section.title}
-            <span className="muted small"> · {lessons.length} bài</span>
+          <button
+            type="button"
+            className="cgn-curriculum-section-title"
+            onClick={() => setOpen((value) => !value)}
+            aria-expanded={open}
+          >
+            {open ? (
+              <ChevronDown size={19} />
+            ) : (
+              <ChevronRight size={19} />
+            )}
+
+            <span>
+              <strong>
+                Chương {index + 1}: {section.title}
+              </strong>
+
+              <small>{lessons.length} bài học</small>
+            </span>
           </button>
         )}
+
         {editable && !renaming && (
-          <div className="actions">
-            <button className="btn btn-sm" disabled={index === 0} onClick={() => onMove(index, -1)} aria-label="Đưa chương lên">
-              ↑
-            </button>
-            <button className="btn btn-sm" disabled={index === total - 1} onClick={() => onMove(index, 1)} aria-label="Đưa chương xuống">
-              ↓
-            </button>
-            <button className="btn btn-sm" onClick={() => setRenaming(true)}>
-              Đổi tên
-            </button>
+          <div className="cgn-curriculum-actions">
             <button
-              className="btn btn-sm btn-danger"
-              onClick={() => window.confirm("Xóa chương này?") && run(() => sectionApi.remove(courseId, section._id), onChanged)}
+              type="button"
+              title="Đưa chương lên"
+              disabled={busy || index === 0}
+              onClick={() => onMove(index, -1)}
             >
-              Xóa
+              <ArrowUp size={15} />
+            </button>
+
+            <button
+              type="button"
+              title="Đưa chương xuống"
+              disabled={busy || index === total - 1}
+              onClick={() => onMove(index, 1)}
+            >
+              <ArrowDown size={15} />
+            </button>
+
+            <button
+              type="button"
+              title="Đổi tên chương"
+              disabled={busy}
+              onClick={() => setRenaming(true)}
+            >
+              <Pencil size={15} />
+            </button>
+
+            <button
+              type="button"
+              title="Xóa chương"
+              className="danger"
+              disabled={busy}
+              onClick={handleDeleteSection}
+            >
+              <Trash2 size={15} />
             </button>
           </div>
         )}
       </div>
 
       {open && (
-        <ul className="lesson-list">
+        <div className="cgn-curriculum-lessons">
           {lessons.map((lesson, lessonIndex) =>
             lessonFormFor === lesson._id ? (
-              <li key={lesson._id}>
+              <div
+                className="cgn-curriculum-form"
+                key={lesson._id}
+              >
                 <LessonForm
                   lesson={lesson}
                   onCancel={() => setLessonFormFor(null)}
-                  onSubmit={async (payload) => {
-                    await lessonApi.update(courseId, section._id, lesson._id, payload);
-                    setLessonFormFor(null);
-                    loadLessons();
-                  }}
+                  onSubmit={(payload) =>
+                    handleSaveLesson(lesson, payload)
+                  }
                 />
-              </li>
+              </div>
             ) : (
-              <li key={lesson._id} className="lesson-item">
-                <div>
-                  {lessonIndex + 1}. {lesson.title}
-                  {lesson.isPreview && <span className="badge badge-green">Preview</span>}
-                  {lesson.videoProvider === "cloudinary" ? (
-                    <a className="badge" href={lesson.videoUrl} target="_blank" rel="noreferrer">▶ Cloudinary</a>
+              <div
+                className="cgn-curriculum-lesson"
+                key={lesson._id}
+              >
+                <span className="cgn-curriculum-lesson-icon">
+                  <Play size={15} />
+                </span>
+
+                <div className="cgn-curriculum-lesson-info">
+                  <strong>
+                    {lessonIndex + 1}. {lesson.title}
+                  </strong>
+
+                  <small>
+                    {formatDuration(lesson.durationSeconds)}
+
+                    {lesson.isPreview &&
+                      " · Cho phép xem trước"}
+
+                    {lesson.resources?.length > 0 &&
+                      ` · ${lesson.resources.length} tài liệu`}
+                  </small>
+                  {lesson.videoProvider === "cloudinary" && lesson.videoUrl ? (
+                    <a className="badge" href={lesson.videoUrl} target="_blank" rel="noreferrer">Cloudinary</a>
                   ) : getYouTubeId(lesson.videoUrl) ? (
-                    <a className="badge" href={lesson.videoUrl} target="_blank" rel="noreferrer">▶ YouTube</a>
-                  ) : lesson.videoUrl ? <span className="badge">▶ Video URL</span> : null}
-                  <span className="muted small"> · {formatDuration(lesson.durationSeconds)}</span>
-                  {lesson.resources?.length > 0 && <span className="muted small"> · {lesson.resources.length} tài liệu</span>}
+                    <a className="badge" href={lesson.videoUrl} target="_blank" rel="noreferrer">YouTube</a>
+                  ) : lesson.videoUrl ? <span className="badge">Video URL</span> : null}
                   <LessonModeration
                     courseId={courseId}
                     sectionId={section._id}
                     lesson={lesson}
                     reviewing={reviewing}
                     canReview={canReview}
-                    onChanged={loadLessons}
+                    onChanged={reload}
                   />
                 </div>
-                {editable && (
-                  <div className="actions">
-                    <button
-                      className="btn btn-sm"
-                      disabled={lessonIndex === 0}
-                      aria-label="Đưa bài học lên"
-                      onClick={() => run(() => lessonApi.reorder(courseId, section._id, moveIds(lessons, lessonIndex, -1)))}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      className="btn btn-sm"
-                      disabled={lessonIndex === lessons.length - 1}
-                      aria-label="Đưa bài học xuống"
-                      onClick={() => run(() => lessonApi.reorder(courseId, section._id, moveIds(lessons, lessonIndex, 1)))}
-                    >
-                      ↓
-                    </button>
-                    <button className="btn btn-sm" onClick={() => setLessonFormFor(lesson._id)}>
-                      Sửa
-                    </button>
-                    <button
-                      className="btn btn-sm btn-danger"
-                      onClick={() =>
-                        window.confirm(`Xóa bài học "${lesson.title}"?`) &&
-                        run(() => lessonApi.remove(courseId, section._id, lesson._id))
-                      }
-                    >
-                      Xóa
-                    </button>
-                  </div>
-                )}
-              </li>
+
+                <div className="cgn-curriculum-actions">
+                  <Link
+                    to={`/watch/${courseId}/${section._id}/${lesson._id}`}
+                    className="cgn-curriculum-watch"
+                    title="Xem bài học"
+                  >
+                    <Play size={14} />
+                    Xem
+                  </Link>
+
+                  {editable && (
+                    <>
+                      <button
+                        type="button"
+                        title="Đưa bài lên"
+                        disabled={busy || lessonIndex === 0}
+                        onClick={() =>
+                          run(() =>
+                            lessonApi.reorder(
+                              courseId,
+                              section._id,
+                              moveIds(lessons, lessonIndex, -1)
+                            )
+                          )
+                        }
+                      >
+                        <ArrowUp size={14} />
+                      </button>
+
+                      <button
+                        type="button"
+                        title="Đưa bài xuống"
+                        disabled={
+                          busy ||
+                          lessonIndex === lessons.length - 1
+                        }
+                        onClick={() =>
+                          run(() =>
+                            lessonApi.reorder(
+                              courseId,
+                              section._id,
+                              moveIds(lessons, lessonIndex, 1)
+                            )
+                          )
+                        }
+                      >
+                        <ArrowDown size={14} />
+                      </button>
+
+                      <button
+                        type="button"
+                        title="Sửa bài học"
+                        disabled={busy}
+                        onClick={() =>
+                          setLessonFormFor(lesson._id)
+                        }
+                      >
+                        <Pencil size={14} />
+                      </button>
+
+                      <button
+                        type="button"
+                        title="Xóa bài học"
+                        className="danger"
+                        disabled={busy}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Xóa bài học "${lesson.title}"?`
+                            )
+                          ) {
+                            run(() =>
+                              lessonApi.remove(
+                                courseId,
+                                section._id,
+                                lesson._id
+                              )
+                            );
+                          }
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
             )
           )}
-          {lessons.length === 0 && <li className="muted small">Chưa có bài học.</li>}
+
+          {lessons.length === 0 && (
+            <div className="cgn-curriculum-empty">
+              Chương này chưa có bài học.
+            </div>
+          )}
+
           {editable &&
             (lessonFormFor === "new" ? (
-              <li>
+              <div className="cgn-curriculum-form">
                 <LessonForm
                   onCancel={() => setLessonFormFor(null)}
-                  onSubmit={async (payload) => {
-                    await lessonApi.create(courseId, section._id, payload);
-                    setLessonFormFor(null);
-                    loadLessons();
-                  }}
+                  onSubmit={(payload) =>
+                    handleSaveLesson(null, payload)
+                  }
                 />
-              </li>
+              </div>
             ) : (
-              <li>
-                <button className="btn btn-sm" onClick={() => setLessonFormFor("new")}>
-                  + Thêm bài học
-                </button>
-              </li>
+              <button
+                type="button"
+                className="cgn-curriculum-add-lesson"
+                onClick={() => {
+                  setLessonFormFor("new");
+                  setOpen(true);
+                }}
+              >
+                <Plus size={17} />
+                Thêm bài học
+              </button>
             ))}
-        </ul>
+        </div>
       )}
-    </li>
+    </article>
   );
 }
 
@@ -200,56 +444,88 @@ export default function Curriculum({ courseId, editable, reviewing, canReview })
   const [sections, setSections] = useState([]);
   const [newTitle, setNewTitle] = useState("");
   const [error, setError] = useState("");
-
+  const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const load = () => setReloadKey((key) => key + 1);
+
+  const reload = () =>
+    setReloadKey((value) => value + 1);
 
   useEffect(() => {
-    let ignore = false;
-    sectionApi
-      .list(courseId)
-      .then((res) => !ignore && setSections(res.data))
-      .catch((err) => !ignore && setError(getErrorMessage(err)));
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const response = await sectionApi.list(courseId);
+
+        if (!cancelled) {
+          setSections(response.data || []);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(getErrorMessage(err));
+        }
+      }
+    };
+
+    load();
+
     return () => {
-      ignore = true;
+      cancelled = true;
     };
   }, [courseId, reloadKey]);
 
-  const handleAdd = async (e) => {
-    e.preventDefault();
+  const handleAdd = async (event) => {
+    event.preventDefault();
+
     if (!newTitle.trim()) {
-      setError("Tên chương không được để trống.");
+      setError("Vui lòng nhập tên chương.");
       return;
     }
+
+    setBusy(true);
+    setError("");
+
     try {
-      setError("");
-      await sectionApi.create(courseId, { title: newTitle.trim() });
+      await sectionApi.create(courseId, {
+        title: newTitle.trim(),
+      });
+
       setNewTitle("");
-      load();
+      reload();
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   const handleMove = async (index, delta) => {
     const ids = moveIds(sections, index, delta);
     if (!ids) return;
+
+    setBusy(true);
+    setError("");
+
     try {
-      const res = await sectionApi.reorder(courseId, ids);
-      setSections(res.data);
+      const response = await sectionApi.reorder(
+        courseId,
+        ids
+      );
+
+      setSections(response.data || []);
     } catch (err) {
       setError(getErrorMessage(err));
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
-    <div className="card">
-      <h2>Nội dung khóa học</h2>
-      {!editable && (
-        <p className="muted small">{reviewing ? "Đưa khóa học về bản nháp để chỉnh sửa chương và bài học." : "Gỡ xuất bản để chỉnh sửa chương và bài học."}</p>
-      )}
+    <div className="cgn-curriculum">
+
       <Alert>{error}</Alert>
-      <ul className="section-list">
+
+      <div className="cgn-curriculum-list">
         {sections.map((section, index) => (
           <SectionItem
             key={section._id}
@@ -260,17 +536,44 @@ export default function Curriculum({ courseId, editable, reviewing, canReview })
             editable={editable}
             reviewing={reviewing}
             canReview={canReview}
-            onChanged={load}
+            onChanged={reload}
             onError={setError}
             onMove={handleMove}
           />
         ))}
-      </ul>
-      {sections.length === 0 && <p className="muted">Chưa có chương nào.</p>}
+      </div>
+
+      {sections.length === 0 && (
+        <div className="cgn-curriculum-empty">
+          <BookOpen size={26} />
+          <p>Khóa học chưa có chương nào.</p>
+        </div>
+      )}
+
       {editable && (
-        <form className="inline-form" onSubmit={handleAdd}>
-          <input placeholder="Tên chương mới" maxLength={180} value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-          <button className="btn btn-primary">+ Thêm chương</button>
+        <form
+          className="cgn-curriculum-add-section"
+          onSubmit={handleAdd}
+        >
+          <input
+            aria-label="Tên chương mới"
+            placeholder="Nhập tên chương mới..."
+            maxLength={180}
+            value={newTitle}
+            onChange={(event) =>
+              setNewTitle(event.target.value)
+            }
+            disabled={busy}
+          />
+
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={busy || !newTitle.trim()}
+          >
+            <Plus size={17} />
+            Thêm chương
+          </button>
         </form>
       )}
     </div>
