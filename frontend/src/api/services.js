@@ -503,3 +503,15 @@ export const studentApi = {
 export const dashboardApi = {
   admin: (params) => body(api.get("/dashboard/admin", { params })),
 };
+
+// CHAT - INSTRUCTOR & STUDENT
+export const chatApi = {
+  contacts: (params) => body(api.get("/chat/contacts", { params })),
+  conversations: (params) => body(api.get("/chat/conversations", { params })),
+  createConversation: (targetUserId) => body(api.post("/chat/conversations", { targetUserId })),
+  getConversation: (id) => body(api.get(`/chat/conversations/${id}`)),
+  messages: (id, params) => body(api.get(`/chat/conversations/${id}/messages`, { params })),
+  sendMessage: (id, content) => body(api.post(`/chat/conversations/${id}/messages`, { content })),
+  markAsRead: (id, throughMessageId) => body(api.patch(`/chat/conversations/${id}/read`, { throughMessageId })),
+  unreadCount: () => body(api.get("/chat/unread-count")),
+};

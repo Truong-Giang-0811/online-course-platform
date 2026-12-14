@@ -28,6 +28,7 @@ const menuByRole = {
     { to: "/dashboard", label: "Tổng quan", icon: "▦" },
     { to: "/my-courses", label: "Khóa học của tôi", icon: "▤" },
     { to: "/courses/new", label: "Tạo khóa học", icon: "+" },
+    { to: "/messages", label: "Tin nhắn", icon: "💬" },
     { to: "/profile", label: "Tài khoản", icon: "◉" },
   ],
 
@@ -35,6 +36,7 @@ const menuByRole = {
     { to: "/dashboard", label: "Tổng quan", icon: "▦" },
     { to: "/courses", label: "Khám phá khóa học", icon: "▤" },
     { to: "/my-learning", label: "Khóa học của tôi", icon: "▣" },
+    { to: "/messages", label: "Tin nhắn", icon: "💬" },
     { to: "/cart", label: "Giỏ hàng", icon: "🛒" },
     { to: "/wishlist", label: "Yêu thích", icon: "♡" },
     { to: "/orders", label: "Lịch sử mua hàng", icon: "▤" },

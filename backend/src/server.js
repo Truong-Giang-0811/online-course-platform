@@ -20,11 +20,18 @@ import paymentRoutes from "./routes/payment.routes.js";
 import { startCourseModerationWorker } from "./services/course-moderation.service.js";
 import learningProgressRoutes from "./routes/learning-progress.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
+import chatRoutes from "./routes/chat.routes.js";
+import { createServer } from "node:http";
+import { initChatSocket } from "./sockets/chat.socket.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+
+const httpServer = createServer(app);
+
+initChatSocket(httpServer);
 
 // ============================================================
 // MIDDLEWARES
@@ -84,6 +91,9 @@ app.use("/api/payments", paymentRoutes);
 app.use("/api/learning-progress", learningProgressRoutes);
 
 app.use("/api/dashboard", dashboardRoutes);
+
+// Nhắn tin giữa giảng viên và học viên.
+app.use("/api/chat", chatRoutes);
 // ============================================================
 // 404
 // ============================================================
@@ -102,17 +112,12 @@ const startServer = async () => {
     await connectDB();
     await startCourseModerationWorker();
 
-    app.listen(PORT, () => {
-      console.log(
-        `Server is running at http://localhost:${PORT}`
-      );
+    httpServer.listen(PORT, () => {
+      console.log(`Server is running at http://localhost:${PORT}`);
+      console.log("Socket.IO Chat Server is ready.");
     });
   } catch (error) {
-    console.error(
-      "Không thể khởi động Backend:",
-      error
-    );
-
+    console.error("Không thể khởi động Backend:", error);
     process.exit(1);
   }
 };

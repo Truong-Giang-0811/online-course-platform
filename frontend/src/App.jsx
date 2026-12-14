@@ -27,6 +27,7 @@ import AdminOrdersPage from "./pages/AdminOrdersPage";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 import BecomeInstructorPage from "./pages/BecomeInstructorPage";
 import InstructorStudentsPage from "./pages/InstructorStudentsPage";
+import MessagesPage from "./pages/MessagesPage";
 
 export function AppRoutes() {
   return (
@@ -49,6 +50,11 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/watch/:courseId/:sectionId/:lessonId" element={<LearnCoursePage />} />
+        </Route>
+
+        {/* Nhắn tin giữa Giảng viên và Học viên */}
+        <Route element={<ProtectedRoute roles={["instructor", "student"]} />}>
+          <Route path="/messages" element={<MessagesPage />} />
         </Route>
 
         {/* Student */}
