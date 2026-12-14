@@ -645,3 +645,122 @@
     flex-basis: 100%;
   }
 }
+
+/* ============================================================
+   CGNDEMY - INSTRUCTOR STUDENT STATISTICS
+   ============================================================ */
+
+/* 5 thẻ thống kê dành cho giảng viên */
+.cgn-manage-courses .cgn-manage-summary {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(175px, 1fr)
+  );
+}
+
+/* Số học viên trong từng khóa học */
+.cgn-instructor-student-count {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 13px;
+  border: 1px solid #d9ecdf;
+  border-radius: 10px;
+  background: #f0f9f3;
+}
+
+.cgn-instructor-student-count-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 37px;
+  height: 37px;
+  border-radius: 9px;
+  background: #dff2e7;
+  color: #147d69;
+}
+
+.cgn-instructor-student-count > div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cgn-instructor-student-count strong {
+  color: #147d69;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.cgn-instructor-student-count span {
+  color: #758b7d;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* Nút xem danh sách học viên */
+.cgn-instructor-students-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 1 1 100%;
+  min-height: 41px;
+  padding: 10px 13px;
+  border: 1px solid #cde8d8;
+  border-radius: 9px;
+  background: #edf8f1;
+  color: #147d69;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.cgn-instructor-students-button:hover {
+  border-color: #a9d9bf;
+  background: #dcf3e6;
+  color: #0d6656;
+}
+
+.cgn-instructor-students-button svg:last-child {
+  margin-left: 2px;
+}
+
+/* Dark mode */
+.dark .cgn-instructor-student-count {
+  border-color: var(--border);
+  background: var(--card);
+}
+
+.dark .cgn-instructor-student-count span {
+  color: var(--muted-foreground);
+}
+
+.dark .cgn-instructor-students-button {
+  border-color: var(--border);
+  background: var(--card);
+  color: #5bd6ad;
+}
+
+/* Responsive */
+@media (max-width: 850px) {
+  .cgn-manage-courses .cgn-manage-summary {
+    grid-template-columns: repeat(
+      2,
+      minmax(0, 1fr)
+    );
+  }
+}
+
+@media (max-width: 480px) {
+  .cgn-manage-courses .cgn-manage-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .cgn-instructor-student-count {
+    padding: 10px;
+  }
+}

@@ -1,6 +1,7 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+
 import {
   BookOpen,
   CheckCircle2,
@@ -14,15 +15,21 @@ import {
   Search,
   RefreshCw,
   UserRound,
+  Users,
+  ArrowRight,
 } from "lucide-react";
 
 import { getErrorMessage } from "../api/client";
+
 import {
   categoryApi,
   courseApi,
   instructorApi,
+  instructorStudentsApi,
 } from "../api/services";
+
 import { useAuth } from "../context/auth-context";
+
 import {
   formatPrice,
   getCoursePublicationAction,
@@ -32,7 +39,12 @@ import {
 
 import Alert from "../components/Alert";
 import Pagination from "../components/Pagination";
+
 import "./CoursesPage.css";
+
+// ============================================================
+// CONSTANTS
+// ============================================================
 
 const PAGE_SIZE = 9;
 
@@ -44,9 +56,17 @@ const initialFilters = {
   page: 1,
 };
 
+// ============================================================
+// HELPERS
+// ============================================================
+
 const getId = (value) => {
   if (!value) return "";
-  if (typeof value === "string") return value;
+
+  if (typeof value === "string") {
+    return value;
+  }
+
   return String(value._id || value.id || "");
 };
 
@@ -54,9 +74,11 @@ const getRows = (response) => {
   if (Array.isArray(response?.data)) {
     return response.data;
   }
+
   if (Array.isArray(response?.data?.items)) {
     return response.data.items;
   }
+
   return [];
 };
 
@@ -67,25 +89,40 @@ const getTotal = (response) =>
       0
   );
 
-// ===================================================
+// ============================================================
 // COURSE CARD
-// ===================================================
+// ============================================================
 
 function CourseCard({
   course,
   isAdmin,
+  isInstructor,
   busy,
+  studentCount,
+  studentCountLoading,
   onTogglePublish,
 }) {
   const courseId = getId(course);
+
   const isPublished =
     course.status === "published";
-  const publicationAction = getCoursePublicationAction(course.status);
-  const canEdit = !isAdmin && isEditableCourseStatus(course.status);
-  const needsReview = isAdmin && course.status === "pending" && course.moderationStatus === "needs_review";
+
+  const publicationAction =
+    getCoursePublicationAction(course.status);
+
+  const canEdit =
+    !isAdmin &&
+    isEditableCourseStatus(course.status);
+
+  const needsReview =
+    isAdmin &&
+    course.status === "pending" &&
+    course.moderationStatus === "needs_review";
 
   return (
     <article className="cgn-manage-course-card">
+      {/* COVER IMAGE */}
+
       <Link
         to={`/courses/${courseId}`}
         className="cgn-manage-course-cover"
@@ -111,14 +148,16 @@ function CourseCard({
           ) : (
             <Clock3 size={13} />
           )}
+
           {getCourseStatusLabel(course)}
         </span>
       </Link>
 
+      {/* COURSE CONTENT */}
+
       <div className="cgn-manage-course-content">
         <span className="cgn-manage-course-category">
-          {course.category?.name ||
-            "Chưa phân loại"}
+          {course.category?.name || "Chưa phân loại"}
         </span>
 
         <h3>
@@ -127,9 +166,12 @@ function CourseCard({
           </Link>
         </h3>
 
+        {/* ADMIN: INSTRUCTOR INFORMATION */}
+
         {isAdmin && (
           <div className="cgn-manage-instructor-name">
             <UserRound size={15} />
+
             <span>
               Giảng viên:{" "}
               <strong>
@@ -140,16 +182,59 @@ function CourseCard({
           </div>
         )}
 
+        {/* DESCRIPTION */}
+
         <p className="cgn-manage-course-description">
           {course.description ||
             "Khóa học chưa có phần giới thiệu."}
         </p>
 
+        {/* PRICE */}
+
         <div className="cgn-manage-course-price">
           {formatPrice(course.price ?? 0)}
         </div>
 
+        {/* INSTRUCTOR: STUDENT COUNT */}
+
+        {isInstructor && (
+          <div className="cgn-instructor-student-count">
+            <div className="cgn-instructor-student-count-icon">
+              <Users size={17} />
+            </div>
+
+            <div>
+              <strong>
+                {studentCountLoading
+                  ? "Đang tải..."
+                  : studentCount ?? "—"}
+              </strong>
+
+              <span>
+                học viên đang đăng ký
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* ACTIONS */}
+
         <div className="cgn-manage-course-actions">
+          {/* INSTRUCTOR: VIEW STUDENTS */}
+
+          {isInstructor && (
+            <Link
+              to={`/my-courses/${courseId}/students`}
+              className="cgn-instructor-students-button"
+            >
+              <Users size={16} />
+              Xem học viên
+              <ArrowRight size={15} />
+            </Link>
+          )}
+
+          {/* VIEW / EDIT COURSE */}
+
           <Link
             to={
               canEdit
@@ -163,8 +248,15 @@ function CourseCard({
             ) : (
               <Eye size={16} />
             )}
-            {canEdit ? "Chỉnh sửa" : needsReview ? "Kiểm duyệt" : "Xem chi tiết"}
+
+            {canEdit
+              ? "Chỉnh sửa"
+              : needsReview
+                ? "Kiểm duyệt"
+                : "Xem chi tiết"}
           </Link>
+
+          {/* PUBLICATION ACTION */}
 
           <button
             type="button"
@@ -174,9 +266,7 @@ function CourseCard({
                 : "publish"
             }`}
             disabled={busy}
-            onClick={() =>
-              onTogglePublish(course)
-            }
+            onClick={() => onTogglePublish(course)}
           >
             {busy ? (
               <RefreshCw
@@ -189,7 +279,9 @@ function CourseCard({
               <Eye size={16} />
             )}
 
-            {busy ? "Đang xử lý" : publicationAction.label}
+            {busy
+              ? "Đang xử lý"
+              : publicationAction.label}
           </button>
         </div>
       </div>
@@ -197,30 +289,42 @@ function CourseCard({
   );
 }
 
-// ===================================================
+// ============================================================
 // MAIN PAGE
-// ===================================================
+// ============================================================
 
-export default function CoursesPage({
-  mine = false,
-}) {
+export default function CoursesPage({ mine = false }) {
   const { user } = useAuth();
 
   const isAdmin = user?.role === "admin";
+
   const isInstructor =
     mine && user?.role === "instructor";
+
+  // ==========================================================
+  // STATE: FILTERS
+  // ==========================================================
 
   const [filters, setFilters] = useState({
     ...initialFilters,
   });
+
   const [keywordInput, setKeywordInput] =
     useState("");
 
+  // ==========================================================
+  // STATE: COURSE DATA
+  // ==========================================================
+
   const [categories, setCategories] =
     useState([]);
+
   const [instructors, setInstructors] =
     useState([]);
-  const [courses, setCourses] = useState([]);
+
+  const [courses, setCourses] =
+    useState([]);
+
   const [pagination, setPagination] =
     useState(null);
 
@@ -230,35 +334,62 @@ export default function CoursesPage({
     draft: 0,
   });
 
-  const [loading, setLoading] = useState(true);
+  // ==========================================================
+  // STATE: INSTRUCTOR STUDENT STATISTICS
+  // ==========================================================
+
+  const [studentOverview, setStudentOverview] =
+    useState(null);
+
+  const [
+    studentOverviewLoading,
+    setStudentOverviewLoading,
+  ] = useState(false);
+
+  const [
+    studentOverviewError,
+    setStudentOverviewError,
+  ] = useState("");
+
+  // ==========================================================
+  // STATE: UI
+  // ==========================================================
+
+  const [loading, setLoading] =
+    useState(true);
+
   const [busyCourseId, setBusyCourseId] =
     useState(null);
 
   const [reloadKey, setReloadKey] =
     useState(0);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+
+  const [error, setError] =
+    useState("");
+
+  const [notice, setNotice] =
+    useState("");
+
   const [
     instructorsError,
     setInstructorsError,
   ] = useState("");
 
-  // ===================================================
+  // ==========================================================
   // LOAD CATEGORIES
-  // ===================================================
+  // ==========================================================
 
   useEffect(() => {
     let cancelled = false;
 
     const loadCategories = async () => {
       try {
-        const response =
-          await categoryApi.list({
-            page: 1,
-            limit: 50,
-            sortBy: "name",
-            sortOrder: "asc",
-          });
+        const response = await categoryApi.list({
+          page: 1,
+          limit: 50,
+          sortBy: "name",
+          sortOrder: "asc",
+        });
 
         if (!cancelled) {
           setCategories(getRows(response));
@@ -277,9 +408,9 @@ export default function CoursesPage({
     };
   }, []);
 
-  // ===================================================
+  // ==========================================================
   // ADMIN: LOAD INSTRUCTOR FILTER
-  // ===================================================
+  // ==========================================================
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -289,17 +420,17 @@ export default function CoursesPage({
     const loadInstructors = async () => {
       try {
         const results = [];
+
         let currentPage = 1;
         let totalPages = 1;
 
         do {
-          const response =
-            await instructorApi.list({
-              page: currentPage,
-              limit: 50,
-              sortBy: "fullName",
-              sortOrder: "asc",
-            });
+          const response = await instructorApi.list({
+            page: currentPage,
+            limit: 50,
+            sortBy: "fullName",
+            sortOrder: "asc",
+          });
 
           if (cancelled) return;
 
@@ -354,14 +485,16 @@ export default function CoursesPage({
     };
   }, [isAdmin]);
 
-  // ===================================================
-  // LOAD COURSES + SUMMARY
-  // ===================================================
+  // ==========================================================
+  // LOAD COURSES + COURSE SUMMARY
+  // ==========================================================
 
   useEffect(() => {
     let cancelled = false;
 
     const loadCourses = async () => {
+      setLoading(true);
+
       try {
         const params = {
           page: filters.page,
@@ -380,12 +513,8 @@ export default function CoursesPage({
           params.status = filters.status;
         }
 
-        if (
-          isAdmin &&
-          filters.instructor
-        ) {
-          params.instructor =
-            filters.instructor;
+        if (isAdmin && filters.instructor) {
+          params.instructor = filters.instructor;
         }
 
         const listRequest = mine
@@ -397,9 +526,7 @@ export default function CoursesPage({
           limit: 1,
         };
 
-        const summaryRequest = (
-          extra = {}
-        ) =>
+        const summaryRequest = (extra = {}) =>
           mine
             ? courseApi.mine({
                 ...summaryParams,
@@ -429,15 +556,14 @@ export default function CoursesPage({
         if (cancelled) return;
 
         setCourses(getRows(listResponse));
+
         setPagination(
           listResponse?.pagination || null
         );
 
         setTotals({
           all: getTotal(allResponse),
-          published: getTotal(
-            publishedResponse
-          ),
+          published: getTotal(publishedResponse),
           draft: getTotal(draftResponse),
         });
 
@@ -473,13 +599,79 @@ export default function CoursesPage({
     reloadKey,
   ]);
 
-  // ===================================================
+  // ==========================================================
+  // INSTRUCTOR: LOAD STUDENT STATISTICS
+  // ==========================================================
+
+  useEffect(() => {
+    if (!isInstructor) return;
+
+    let cancelled = false;
+
+    const loadStudentOverview = async () => {
+      setStudentOverviewLoading(true);
+      setStudentOverviewError("");
+
+      try {
+        const response =
+          await instructorStudentsApi.overview();
+
+        if (cancelled) return;
+
+        setStudentOverview(response?.data || null);
+        setStudentOverviewError("");
+      } catch (err) {
+        if (cancelled) return;
+
+        setStudentOverview(null);
+
+        setStudentOverviewError(
+          getErrorMessage(
+            err,
+            "Không thể tải thống kê học viên."
+          )
+        );
+      } finally {
+        if (!cancelled) {
+          setStudentOverviewLoading(false);
+        }
+      }
+    };
+
+    loadStudentOverview();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isInstructor, reloadKey]);
+
+  // ==========================================================
+  // STUDENT COUNT MAP
+  // ==========================================================
+
+  const studentCountMap = useMemo(() => {
+    const map = new Map();
+
+    if (!Array.isArray(studentOverview?.courses)) {
+      return map;
+    }
+
+    studentOverview.courses.forEach((item) => {
+      map.set(
+        String(item.courseId),
+        Number(item.studentCount) || 0
+      );
+    });
+
+    return map;
+  }, [studentOverview]);
+
+  // ==========================================================
   // SEARCH / FILTER / RESET
-  // ===================================================
+  // ==========================================================
 
   const handleSearch = (event) => {
     event.preventDefault();
-
     setNotice("");
 
     setFilters((previous) => ({
@@ -503,6 +695,7 @@ export default function CoursesPage({
     setKeywordInput("");
     setFilters({ ...initialFilters });
     setNotice("");
+
     setReloadKey((value) => value + 1);
   };
 
@@ -513,20 +706,20 @@ export default function CoursesPage({
       filters.instructor
   );
 
-  // ===================================================
+  // ==========================================================
   // PUBLISH / UNPUBLISH
-  // ===================================================
+  // ==========================================================
 
-  const handleTogglePublish = async (
-    course
-  ) => {
+  const handleTogglePublish = async (course) => {
     const courseId = getId(course);
 
     if (!courseId || busyCourseId) {
       return;
     }
 
-    const { withdraw, label } = getCoursePublicationAction(course.status);
+    const { withdraw, label } =
+      getCoursePublicationAction(course.status);
+
     const action = label.toLowerCase();
 
     const confirmed = window.confirm(
@@ -543,8 +736,12 @@ export default function CoursesPage({
       const response = withdraw
         ? await courseApi.unpublish(courseId)
         : await courseApi.publish(courseId);
-      setNotice(response?.message || `Đã ${action}.`);
 
+      setNotice(
+        response?.message || `Đã ${action}.`
+      );
+
+      // Tải lại danh sách khóa học và thống kê.
       setReloadKey((value) => value + 1);
     } catch (err) {
       setError(
@@ -558,20 +755,26 @@ export default function CoursesPage({
     }
   };
 
+  // ==========================================================
+  // PAGE INFORMATION
+  // ==========================================================
+
   const pageTitle = isInstructor
     ? "Khóa học của tôi"
     : "Quản lý khóa học";
 
   const pageDescription = isInstructor
-    ? "Tạo và quản lý các khóa học của bạn."
+    ? "Tạo, quản lý khóa học và theo dõi học viên của bạn."
     : "Theo dõi và kiểm tra các khóa học trên CGNdemy.";
 
-  // ===================================================
+  // ==========================================================
   // RENDER
-  // ===================================================
+  // ==========================================================
 
   return (
     <div className="cgn-manage-courses">
+      {/* PAGE HEADER */}
+
       <header className="cgn-manage-header">
         <div>
           <h1>{pageTitle}</h1>
@@ -589,31 +792,48 @@ export default function CoursesPage({
         )}
       </header>
 
+      {/* MESSAGES */}
+
       <Alert>{error}</Alert>
       <Alert>{instructorsError}</Alert>
-      <Alert type="success">
-        {notice}
-      </Alert>
+
+      {isInstructor && (
+        <Alert>{studentOverviewError}</Alert>
+      )}
+
+      <Alert type="success">{notice}</Alert>
+
+      {/* ===================================================
+          SUMMARY
+          =================================================== */}
 
       <section className="cgn-manage-summary">
+        {/* TOTAL COURSES */}
+
         <article className="cgn-manage-summary-card">
           <div className="cgn-manage-summary-icon">
             <BookOpen size={21} />
           </div>
+
           <div>
             <span>Tổng khóa học</span>
+
             <strong>
               {loading ? "—" : totals.all}
             </strong>
           </div>
         </article>
 
+        {/* PUBLISHED COURSES */}
+
         <article className="cgn-manage-summary-card">
           <div className="cgn-manage-summary-icon published">
             <CheckCircle2 size={21} />
           </div>
+
           <div>
             <span>Đã xuất bản</span>
+
             <strong>
               {loading
                 ? "—"
@@ -622,38 +842,97 @@ export default function CoursesPage({
           </div>
         </article>
 
+        {/* DRAFT COURSES */}
+
         <article className="cgn-manage-summary-card">
           <div className="cgn-manage-summary-icon draft">
             <Clock3 size={21} />
           </div>
+
           <div>
             <span>Bản nháp</span>
+
             <strong>
               {loading ? "—" : totals.draft}
             </strong>
           </div>
         </article>
+
+        {/* INSTRUCTOR: TOTAL ENROLLMENTS */}
+
+        {isInstructor && (
+          <article className="cgn-manage-summary-card">
+            <div className="cgn-manage-summary-icon published">
+              <Users size={21} />
+            </div>
+
+            <div>
+              <span>
+                Lượt đăng ký đang hoạt động
+              </span>
+
+              <strong>
+                {studentOverviewLoading
+                  ? "—"
+                  : studentOverview
+                    ? studentOverview.activeEnrollments
+                    : "—"}
+              </strong>
+            </div>
+          </article>
+        )}
+
+        {/* INSTRUCTOR: UNIQUE STUDENTS */}
+
+        {isInstructor && (
+          <article className="cgn-manage-summary-card">
+            <div className="cgn-manage-summary-icon">
+              <UserRound size={21} />
+            </div>
+
+            <div>
+              <span>
+                Học viên duy nhất
+              </span>
+
+              <strong>
+                {studentOverviewLoading
+                  ? "—"
+                  : studentOverview
+                    ? studentOverview.uniqueStudents
+                    : "—"}
+              </strong>
+            </div>
+          </article>
+        )}
       </section>
+
+      {/* ===================================================
+          FILTERS
+          =================================================== */}
 
       <section className="cgn-manage-filter-section">
         <form
           className="cgn-manage-filters"
           onSubmit={handleSearch}
         >
+          {/* SEARCH */}
+
           <div className="cgn-manage-search">
             <Search size={19} />
+
             <input
               type="search"
               aria-label="Tìm kiếm khóa học"
               placeholder="Tìm kiếm khóa học..."
               value={keywordInput}
               onChange={(event) =>
-                setKeywordInput(
-                  event.target.value
-                )
+                setKeywordInput(event.target.value)
               }
             />
           </div>
+
+          {/* CATEGORY */}
 
           <select
             aria-label="Lọc theo danh mục"
@@ -679,6 +958,8 @@ export default function CoursesPage({
             ))}
           </select>
 
+          {/* ADMIN: INSTRUCTOR FILTER */}
+
           {isAdmin && (
             <select
               aria-label="Lọc theo giảng viên"
@@ -694,22 +975,22 @@ export default function CoursesPage({
                 Tất cả giảng viên
               </option>
 
-              {instructors.map(
-                (instructor) => (
-                  <option
-                    key={getId(instructor)}
-                    value={getId(instructor)}
-                  >
-                    {instructor.fullName}
-                    {instructor.accountStatus ===
-                    "locked"
-                      ? " (Đã khóa)"
-                      : ""}
-                  </option>
-                )
-              )}
+              {instructors.map((instructor) => (
+                <option
+                  key={getId(instructor)}
+                  value={getId(instructor)}
+                >
+                  {instructor.fullName}
+
+                  {instructor.accountStatus === "locked"
+                    ? " (Đã khóa)"
+                    : ""}
+                </option>
+              ))}
             </select>
           )}
+
+          {/* STATUS */}
 
           <select
             aria-label="Lọc theo trạng thái"
@@ -724,15 +1005,25 @@ export default function CoursesPage({
             <option value="">
               Tất cả trạng thái
             </option>
+
             <option value="published">
               Đã xuất bản
             </option>
+
             <option value="draft">
               Bản nháp
             </option>
-            <option value="pending">Đang chờ kiểm duyệt</option>
-            <option value="rejected">Bị từ chối</option>
+
+            <option value="pending">
+              Đang chờ kiểm duyệt
+            </option>
+
+            <option value="rejected">
+              Bị từ chối
+            </option>
           </select>
+
+          {/* SEARCH BUTTON */}
 
           <button
             type="submit"
@@ -740,6 +1031,8 @@ export default function CoursesPage({
           >
             Tìm kiếm
           </button>
+
+          {/* RESET FILTER */}
 
           {hasFilters && (
             <button
@@ -755,15 +1048,17 @@ export default function CoursesPage({
         </form>
       </section>
 
+      {/* ===================================================
+          LIST HEADER
+          =================================================== */}
+
       <div className="cgn-manage-list-heading">
         <div>
           <h2>Danh sách khóa học</h2>
 
           {!loading && !error && (
             <p>
-              {pagination?.total ??
-                courses.length}{" "}
-              khóa học
+              {pagination?.total ?? courses.length} khóa học
             </p>
           )}
         </div>
@@ -772,11 +1067,9 @@ export default function CoursesPage({
           type="button"
           className="cgn-manage-refresh"
           onClick={() =>
-            setReloadKey(
-              (value) => value + 1
-            )
+            setReloadKey((value) => value + 1)
           }
-          disabled={loading}
+          disabled={loading || studentOverviewLoading}
           title="Tải lại danh sách"
         >
           <RefreshCw size={17} />
@@ -784,29 +1077,32 @@ export default function CoursesPage({
         </button>
       </div>
 
+      {/* ===================================================
+          COURSE GRID
+          =================================================== */}
+
       {loading ? (
         <div className="cgn-manage-loading">
           <RefreshCw
             size={24}
             className="cgn-manage-spin"
           />
-          <span>
-            Đang tải khóa học...
-          </span>
+
+          <span>Đang tải khóa học...</span>
         </div>
       ) : error ? (
         <div className="cgn-manage-empty">
           <FolderOpen size={36} />
+
           <h3>
             Không thể tải danh sách khóa học
           </h3>
+
           <button
             type="button"
             className="cgn-manage-search-button"
             onClick={() =>
-              setReloadKey(
-                (value) => value + 1
-              )
+              setReloadKey((value) => value + 1)
             }
           >
             Thử lại
@@ -854,22 +1150,33 @@ export default function CoursesPage({
         </div>
       ) : (
         <div className="cgn-manage-course-grid">
-          {courses.map((course) => (
-            <CourseCard
-              key={getId(course)}
-              course={course}
-              isAdmin={isAdmin}
-              busy={
-                busyCourseId ===
-                getId(course)
-              }
-              onTogglePublish={
-                handleTogglePublish
-              }
-            />
-          ))}
+          {courses.map((course) => {
+            const courseId = getId(course);
+
+            const studentCount =
+              studentCountMap.get(courseId);
+
+            return (
+              <CourseCard
+                key={courseId}
+                course={course}
+                isAdmin={isAdmin}
+                isInstructor={isInstructor}
+                busy={busyCourseId === courseId}
+                studentCount={studentCount}
+                studentCountLoading={
+                  studentOverviewLoading
+                }
+                onTogglePublish={
+                  handleTogglePublish
+                }
+              />
+            );
+          })}
         </div>
       )}
+
+      {/* PAGINATION */}
 
       {!loading && !error && (
         <Pagination
@@ -879,6 +1186,7 @@ export default function CoursesPage({
               ...previous,
               page,
             }));
+
             setNotice("");
           }}
         />

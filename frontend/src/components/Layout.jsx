@@ -18,6 +18,7 @@ const menuByRole = {
     { to: "/categories", label: "Danh mục", icon: "▧" },
     { to: "/tags", label: "Thẻ khóa học", icon: "◇" },
     { to: "/instructors", label: "Giảng viên", icon: "♙" },
+    { to: "/students", label: "Học viên", icon: "♧" },
     { to: "/enrollments", label: "Đăng ký học", icon: "▣" },
     { to: "/manage-orders", label: "Quản lý đơn hàng", icon: "▤" },
     { to: "/profile", label: "Tài khoản", icon: "◉" },
@@ -27,7 +28,6 @@ const menuByRole = {
     { to: "/dashboard", label: "Tổng quan", icon: "▦" },
     { to: "/my-courses", label: "Khóa học của tôi", icon: "▤" },
     { to: "/courses/new", label: "Tạo khóa học", icon: "+" },
-    { to: "/categories", label: "Danh mục", icon: "▧" },
     { to: "/profile", label: "Tài khoản", icon: "◉" },
   ],
 

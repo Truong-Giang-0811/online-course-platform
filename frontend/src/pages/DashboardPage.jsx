@@ -42,6 +42,7 @@ import {
 import Alert from "../components/Alert";
 
 import "./DashboardPage.css";
+import AdminDashboardPage from "./AdminDashboardPage";
 
 // ============================================================
 // HELPERS
@@ -304,6 +305,14 @@ function EmptyCourses({ role }) {
 // ============================================================
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+
+  return user?.role === "admin"
+    ? <AdminDashboardPage />
+    : <LearningDashboardPage />;
+}
+
+function LearningDashboardPage() {
   const { user } = useAuth();
 
   const role = user?.role || "student";

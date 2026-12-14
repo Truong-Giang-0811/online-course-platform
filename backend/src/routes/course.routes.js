@@ -13,6 +13,11 @@ import {
   unpublishCourse,
 } from "../controllers/course.controller.js";
 
+import {
+  getMyOverview,
+  getMyCourseStudents,
+} from "../controllers/instructor-students.controller.js";
+
 import { authenticate } from "../middlewares/auth.middleware.js";
 import { authorize } from "../middlewares/role.middleware.js";
 
@@ -23,16 +28,35 @@ import {
 
 const router = Router();
 
-// Các API chương và bài học tự kiểm tra quyền.
+// Các route chương và bài học giữ nguyên.
 router.use("/:courseId/sections", sectionRoutes);
 
-// Chỉ giảng viên được tạo khóa học.
+// Tạo khóa học.
 router.post(
   "/",
   authenticate,
   authorize("instructor"),
   requireInstructorProfile,
   createCourse
+);
+
+// ============================================================
+// THỐNG KÊ VÀ DANH SÁCH HỌC VIÊN CỦA GIẢNG VIÊN
+// Phải đặt trước route động /:id.
+// ============================================================
+
+router.get(
+  "/mine/overview",
+  authenticate,
+  authorize("instructor"),
+  getMyOverview
+);
+
+router.get(
+  "/mine/:courseId/students",
+  authenticate,
+  authorize("instructor"),
+  getMyCourseStudents
 );
 
 // Khóa học của giảng viên.
@@ -43,8 +67,7 @@ router.get(
   getMyCourses
 );
 
-// Admin được xem toàn bộ.
-// Instructor và Student theo quyền hiện có.
+// Danh sách khóa học.
 router.get(
   "/",
   authenticate,
@@ -52,7 +75,7 @@ router.get(
   getCourses
 );
 
-// Admin hoặc giảng viên sở hữu được quản lý xuất bản.
+// Xuất bản / gỡ xuất bản.
 router.patch(
   "/:id/publish",
   authenticate,
@@ -69,7 +92,7 @@ router.patch(
   unpublishCourse
 );
 
-// Admin vẫn được xem chi tiết mọi khóa học.
+// Chi tiết khóa học.
 router.get(
   "/:id",
   authenticate,
@@ -77,7 +100,7 @@ router.get(
   getCourseById
 );
 
-// Chỉ giảng viên sở hữu được chỉnh sửa.
+// Chỉnh sửa khóa học.
 router.put(
   "/:id",
   authenticate,
@@ -86,7 +109,7 @@ router.put(
   updateCourse
 );
 
-// Giữ quyền xử lý/xóa khóa học cho Admin.
+// Xóa khóa học.
 router.delete(
   "/:id",
   authenticate,

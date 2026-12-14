@@ -11,6 +11,7 @@ import categoryRoutes from "./routes/category.routes.js";
 import uploadRoutes from "./routes/upload.routes.js";
 import tagRoutes from "./routes/tag.routes.js";
 import instructorRoutes from "./routes/instructor.routes.js";
+import studentRoutes from "./routes/student.routes.js";
 import discoveryRoutes from "./routes/discovery.routes.js";
 import enrollmentRoutes from "./routes/enrollment.routes.js";
 import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
@@ -18,6 +19,7 @@ import orderRoutes from "./routes/order.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import { startCourseModerationWorker } from "./services/course-moderation.service.js";
 import learningProgressRoutes from "./routes/learning-progress.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
 
 dotenv.config();
 
@@ -62,8 +64,9 @@ app.use("/api/tags", tagRoutes);
 // Upload tài nguyên.
 app.use("/api/uploads", uploadRoutes);
 
-// Quản lý giảng viên.
+// Quản lý giảng viên - HV
 app.use("/api/instructors", instructorRoutes);
+app.use("/api/students", studentRoutes);
 
 // Khám phá khóa học công khai.
 app.use("/api/discovery", discoveryRoutes);
@@ -79,6 +82,8 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 
 app.use("/api/learning-progress", learningProgressRoutes);
+
+app.use("/api/dashboard", dashboardRoutes);
 // ============================================================
 // 404
 // ============================================================

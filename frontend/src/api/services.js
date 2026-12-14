@@ -462,3 +462,44 @@ export const learningProgressApi = {
   update: (courseId, lessonId, payload) =>
     body(api.patch(`/learning-progress/${courseId}/lessons/${lessonId}`, payload)),
 };
+
+// ============================================================
+// INSTRUCTOR - STUDENT MANAGEMENT
+// ============================================================
+
+export const instructorStudentsApi = {
+  overview: () =>
+    body(api.get("/courses/mine/overview")),
+
+  list: (courseId, params = {}) =>
+    body(
+      api.get(`/courses/mine/${courseId}/students`, {
+        params,
+      })
+    ),
+};
+// ============================================================
+// STUDENT MANAGEMENT - ADMIN
+// ============================================================
+
+export const studentApi = {
+  list: (params) => body(api.get("/students", { params })),
+
+  stats: () => body(api.get("/students/stats")),
+
+  get: (id) => body(api.get(`/students/${id}`)),
+
+  courses: (id, params) => body(api.get(`/students/${id}/courses`, { params })),
+
+  update: (id, payload) => body(api.put(`/students/${id}`, payload)),
+
+  setAccountStatus: (id, status) => body(api.patch(`/students/${id}/account-status`, { status })),
+};
+
+// ============================================================
+// ADMIN DASHBOARD
+// ============================================================
+
+export const dashboardApi = {
+  admin: (params) => body(api.get("/dashboard/admin", { params })),
+};

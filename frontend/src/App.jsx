@@ -7,6 +7,7 @@ import AuthProvider from "./context/AuthProvider";
 import CategoriesPage from "./pages/CategoriesPage";
 import TagsPage from "./pages/TagsPage";
 import InstructorsPage from "./pages/InstructorsPage";
+import StudentsPage from "./pages/StudentsPage";
 import CourseDetailPage from "./pages/CourseDetailPage";
 import CourseFormPage from "./pages/CourseFormPage";
 import CoursesPage from "./pages/CoursesPage";
@@ -25,6 +26,7 @@ import OrdersPage from "./pages/OrdersPage";
 import AdminOrdersPage from "./pages/AdminOrdersPage";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
 import BecomeInstructorPage from "./pages/BecomeInstructorPage";
+import InstructorStudentsPage from "./pages/InstructorStudentsPage";
 
 export function AppRoutes() {
   return (
@@ -45,7 +47,6 @@ export function AppRoutes() {
         {/* Các trang yêu cầu đăng nhập */}
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/watch/:courseId/:sectionId/:lessonId" element={<LearnCoursePage />} />
         </Route>
@@ -64,12 +65,14 @@ export function AppRoutes() {
 
         {/* Admin: quản lý và xem nội dung, không tạo/chỉnh sửa khóa học */}
         <Route element={<ProtectedRoute roles={["admin"]} />}>
+          <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/enrollments" element={<EnrollmentsPage />} />
           <Route path="/manage-orders" element={<AdminOrdersPage />} />
           <Route path="/manage-orders/:id" element={<AdminOrdersPage />} />
           <Route path="/manage-courses" element={<CoursesPage />} />
           <Route path="/tags" element={<TagsPage />} />
           <Route path="/instructors" element={<InstructorsPage />} />
+          <Route path="/students" element={<StudentsPage />} />
         </Route>
 
         {/* Instructor: tạo, chỉnh sửa và quản lý khóa học của mình */}
@@ -77,6 +80,7 @@ export function AppRoutes() {
           <Route path="/my-courses" element={<CoursesPage mine />} />
           <Route path="/courses/new" element={<CourseFormPage />} />
           <Route path="/courses/:id/edit" element={<CourseFormPage />} />
+          <Route path="/my-courses/:courseId/students" element={<InstructorStudentsPage />} />
         </Route>
 
         {/* Trang không tồn tại */}
