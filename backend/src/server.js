@@ -17,6 +17,7 @@ import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import { startCourseModerationWorker } from "./services/course-moderation.service.js";
+import learningProgressRoutes from "./routes/learning-progress.routes.js";
 
 dotenv.config();
 
@@ -77,6 +78,7 @@ app.use("/api", cartWishlistRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 
+app.use("/api/learning-progress", learningProgressRoutes);
 // ============================================================
 // 404
 // ============================================================

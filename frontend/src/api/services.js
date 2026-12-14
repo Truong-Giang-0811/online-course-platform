@@ -455,3 +455,10 @@ export const lessonCommentApi = {
       )
     ),
 };
+
+export const learningProgressApi = {
+  mine: () => body(api.get("/learning-progress/mine")),
+  get: (courseId) => body(api.get(`/learning-progress/${courseId}`)),
+  update: (courseId, lessonId, payload) =>
+    body(api.patch(`/learning-progress/${courseId}/lessons/${lessonId}`, payload)),
+};

@@ -131,9 +131,9 @@ const normalizeOrders = async (courseId, sectionId) => {
   return lessons.length;
 };
 
-export const listLessons = async (course, sectionId, user) => {
+export const listLessons = async (course, sectionId) => {
   const section = await findSection(course, sectionId);
-  return list(course._id, section._id, user.role === "student");
+  return list(course._id, section._id);
 };
 
 export const getLessonById = async (course, sectionId, lessonId, user) => {

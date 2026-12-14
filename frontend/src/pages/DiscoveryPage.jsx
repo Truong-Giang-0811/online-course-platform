@@ -1,5 +1,7 @@
+
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ArrowRight, BookOpen, Filter, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { getErrorMessage } from "../api/client";
 import { discoveryApi } from "../api/services";
 import Alert from "../components/Alert";
@@ -18,50 +20,68 @@ export default function DiscoveryPage() {
   const [filtersLoading, setFiltersLoading] = useState(true);
   const [error, setError] = useState("");
   const [keywordInput, setKeywordInput] = useState(searchParams.get("keyword") || "");
-  const [selectedTags, setSelectedTags] = useState((searchParams.get("tags") || "").split(",").filter(Boolean));
 
-  const filters = useMemo(() => ({
-    keyword: searchParams.get("keyword") || "",
-    category: searchParams.get("category") || "",
-    instructor: searchParams.get("instructor") || "",
-    priceType: searchParams.get("priceType") || "",
-    minPrice: searchParams.get("minPrice") || "",
-    maxPrice: searchParams.get("maxPrice") || "",
-    sortBy: searchParams.get("sortBy") || "newest",
-    page: Number(searchParams.get("page") || 1),
-    limit: 12,
-  }), [searchParams]);
+  const queryString = searchParams.toString();
 
-  useEffect(() => {
-    setKeywordInput(searchParams.get("keyword") || "");
-    setSelectedTags((searchParams.get("tags") || "").split(",").filter(Boolean));
-  }, [searchParams]);
+  const filters = useMemo(() => {
+    const params = new URLSearchParams(queryString);
+    return {
+      keyword: params.get("keyword") || "",
+      category: params.get("category") || "",
+      instructor: params.get("instructor") || "",
+      priceType: params.get("priceType") || "",
+      minPrice: params.get("minPrice") || "",
+      maxPrice: params.get("maxPrice") || "",
+      tags: params.get("tags") || "",
+      sortBy: params.get("sortBy") || "newest",
+      page: Math.max(1, Number(params.get("page")) || 1),
+      limit: 12,
+    };
+  }, [queryString]);
+
+  const selectedTags = useMemo(() => filters.tags.split(",").filter(Boolean), [filters.tags]);
+  const hasActiveFilters = Boolean(filters.keyword || filters.category || filters.instructor || filters.priceType || filters.minPrice || filters.maxPrice || filters.tags);
 
   useEffect(() => {
     let active = true;
-    discoveryApi.filters()
-      .then((response) => active && setAvailableFilters(response.data || EMPTY_FILTERS))
-      .catch((err) => active && setError(getErrorMessage(err, "Không thể tải bộ lọc.")))
-      .finally(() => active && setFiltersLoading(false));
+
+    async function loadFilters() {
+      try {
+        const response = await discoveryApi.filters();
+        if (active) setAvailableFilters(response.data || EMPTY_FILTERS);
+      } catch (err) {
+        if (active) setError(getErrorMessage(err, "Không thể tải bộ lọc."));
+      } finally {
+        if (active) setFiltersLoading(false);
+      }
+    }
+
+    loadFilters();
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError("");
-    const params = { ...filters };
-    if (selectedTags.length) params.tags = selectedTags.join(",");
-    discoveryApi.list(params)
-      .then((response) => {
+
+    async function loadCourses() {
+      try {
+        const response = await discoveryApi.list(filters);
         if (!active) return;
-        setCourses(response.data || []);
+        setCourses(Array.isArray(response.data) ? response.data : []);
         setPagination(response.pagination || null);
-      })
-      .catch((err) => active && setError(getErrorMessage(err, "Không thể tải danh sách khóa học.")))
-      .finally(() => active && setLoading(false));
+        setError("");
+      } catch (err) {
+        if (!active) return;
+        setCourses([]);
+        setError(getErrorMessage(err, "Không thể tải danh sách khóa học."));
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadCourses();
     return () => { active = false; };
-  }, [filters, selectedTags]);
+  }, [filters]);
 
   const updateQuery = (updates) => {
     const next = new URLSearchParams(searchParams);
@@ -72,7 +92,7 @@ export default function DiscoveryPage() {
     setSearchParams(next);
   };
 
-  const submitSearch = (event) => {
+  const handleSearch = (event) => {
     event.preventDefault();
     updateQuery({ keyword: keywordInput.trim(), page: 1 });
   };
@@ -81,43 +101,58 @@ export default function DiscoveryPage() {
     const next = selectedTags.includes(tagId)
       ? selectedTags.filter((id) => id !== tagId)
       : [...selectedTags, tagId];
-    setSelectedTags(next);
     updateQuery({ tags: next.join(","), page: 1 });
   };
 
   const clearFilters = () => {
     setKeywordInput("");
-    setSelectedTags([]);
     setSearchParams({});
   };
 
   return (
     <div className="discovery-page">
       <section className="discovery-heading">
-        <div>
-          <span className="discovery-eyebrow">ORBITLEARN MARKETPLACE</span>
-          <h1>Khám phá khóa học</h1>
-          <p>Tìm chương trình học phù hợp với kỹ năng và mục tiêu của bạn.</p>
+        <div className="discovery-heading-copy">
+          <span className="discovery-eyebrow"><BookOpen size={15} /> HỌC TẬP CÙNG CGNDEMY</span>
+          <h1>Khám phá khóa học phù hợp với bạn</h1>
+          <p>Tìm kiếm kiến thức mới, học cùng giảng viên và phát triển kỹ năng mỗi ngày.</p>
+          <Link to="/my-learning" className="discovery-home-link">
+            Khóa học của tôi <ArrowRight size={16} />
+          </Link>
         </div>
-        <Link to="/" className="discovery-home-link">← Trang chủ</Link>
+        <div className="discovery-heading-art" aria-hidden="true">
+          <div className="discovery-art-ring"><BookOpen size={65} strokeWidth={1.45} /></div>
+          <span className="discovery-art-dot dot-one" />
+          <span className="discovery-art-dot dot-two" />
+        </div>
       </section>
 
-      <form className="discovery-search" onSubmit={submitSearch}>
-        <span aria-hidden="true">⌕</span>
-        <input value={keywordInput} onChange={(event) => setKeywordInput(event.target.value)} placeholder="Tìm theo tên khóa học, mô tả hoặc giảng viên..." aria-label="Tìm kiếm khóa học" />
-        <button className="btn btn-primary" type="submit">Tìm kiếm</button>
+      <form className="discovery-search" onSubmit={handleSearch}>
+        <Search size={21} />
+        <input
+          value={keywordInput}
+          onChange={(event) => setKeywordInput(event.target.value)}
+          placeholder="Bạn muốn học gì hôm nay?"
+          aria-label="Tìm kiếm khóa học"
+        />
+        <button type="submit">Tìm khóa học <ArrowRight size={17} /></button>
       </form>
 
       <div className="discovery-layout">
         <aside className="discovery-sidebar">
-          <div className="discovery-filter-heading"><strong>Bộ lọc</strong><button type="button" onClick={clearFilters}>Xóa tất cả</button></div>
+          <div className="discovery-filter-heading">
+            <strong><SlidersHorizontal size={19} /> Bộ lọc</strong>
+            <button type="button" onClick={clearFilters} disabled={!hasActiveFilters}>Đặt lại</button>
+          </div>
+
           <label className="discovery-field">
-            <span>Danh mục</span>
+            <span>Danh mục khóa học</span>
             <select value={filters.category} onChange={(event) => updateQuery({ category: event.target.value, page: 1 })}>
               <option value="">Tất cả danh mục</option>
               {availableFilters.categories.map((item) => <option key={item._id} value={item._id}>{item.name}</option>)}
             </select>
           </label>
+
           <label className="discovery-field">
             <span>Giảng viên</span>
             <select value={filters.instructor} onChange={(event) => updateQuery({ instructor: event.target.value, page: 1 })}>
@@ -125,32 +160,60 @@ export default function DiscoveryPage() {
               {availableFilters.instructors.map((item) => <option key={item._id} value={item._id}>{item.fullName}</option>)}
             </select>
           </label>
+
           <div className="discovery-field">
             <span>Học phí</span>
             <div className="discovery-radio-list">
-              {[{ value: "", label: "Tất cả mức giá" }, { value: "free", label: "Miễn phí" }, { value: "paid", label: "Có phí" }].map((item) => (
-                <label key={item.value}><input type="radio" name="priceType" checked={filters.priceType === item.value} onChange={() => updateQuery({ priceType: item.value, page: 1 })} />{item.label}</label>
+              {[
+                { value: "", label: "Tất cả mức giá" },
+                { value: "free", label: "Miễn phí" },
+                { value: "paid", label: "Có phí" },
+              ].map((item) => (
+                <label key={item.value}>
+                  <input type="radio" name="priceType" checked={filters.priceType === item.value} onChange={() => updateQuery({ priceType: item.value, page: 1 })} />
+                  <span>{item.label}</span>
+                </label>
               ))}
             </div>
+          </div>
+
+          <div className="discovery-field">
+            <span>Khoảng giá (VNĐ)</span>
             <div className="discovery-price-range">
-              <input type="number" min="0" value={filters.minPrice} onChange={(event) => updateQuery({ minPrice: event.target.value, page: 1 })} placeholder="Từ (₫)" aria-label="Giá tối thiểu" />
-              <input type="number" min="0" value={filters.maxPrice} onChange={(event) => updateQuery({ maxPrice: event.target.value, page: 1 })} placeholder="Đến (₫)" aria-label="Giá tối đa" />
+              <input type="number" min="0" value={filters.minPrice} onChange={(event) => updateQuery({ minPrice: event.target.value, page: 1 })} placeholder="Từ" aria-label="Giá thấp nhất" />
+              <input type="number" min="0" value={filters.maxPrice} onChange={(event) => updateQuery({ maxPrice: event.target.value, page: 1 })} placeholder="Đến" aria-label="Giá cao nhất" />
             </div>
           </div>
+
           <div className="discovery-field">
-            <span>Chủ đề (Tag)</span>
-            {filtersLoading ? <small className="discovery-muted">Đang tải tag...</small> : availableFilters.tags.length ? (
+            <span>Chủ đề</span>
+            {filtersLoading ? (
+              <small className="discovery-muted">Đang tải chủ đề...</small>
+            ) : availableFilters.tags.length ? (
               <div className="discovery-tag-list">
-                {availableFilters.tags.map((tag) => <label key={tag._id}><input type="checkbox" checked={selectedTags.includes(tag._id)} onChange={() => toggleTag(tag._id)} /> <span>{tag.name}</span></label>)}
+                {availableFilters.tags.map((tag) => (
+                  <label key={tag._id}>
+                    <input type="checkbox" checked={selectedTags.includes(tag._id)} onChange={() => toggleTag(tag._id)} />
+                    <span>{tag.name}</span>
+                  </label>
+                ))}
               </div>
-            ) : <small className="discovery-muted">Chưa có tag.</small>}
+            ) : <small className="discovery-muted">Chưa có chủ đề.</small>}
           </div>
         </aside>
 
         <section className="discovery-results">
           <div className="discovery-results-toolbar">
-            <div><strong>Kết quả khóa học</strong><small>{pagination?.total ?? 0} khóa học phù hợp</small></div>
-            <label className="discovery-sort"><span>Sắp xếp:</span>
+            <div className="discovery-results-count">
+              <span className="discovery-results-icon"><Filter size={19} /></span>
+              <div>
+                <strong>Danh sách khóa học</strong>
+                <small>{pagination?.total ?? courses.length} khóa học phù hợp</small>
+              </div>
+            </div>
+
+            <label className="discovery-sort">
+              <span>Sắp xếp</span>
               <select value={filters.sortBy} onChange={(event) => updateQuery({ sortBy: event.target.value, page: 1 })}>
                 <option value="newest">Mới nhất</option>
                 <option value="oldest">Cũ nhất</option>
@@ -162,15 +225,27 @@ export default function DiscoveryPage() {
           </div>
 
           <Alert>{error}</Alert>
-          {loading ? (
-            <div className="market-course-grid">{Array.from({ length: 6 }).map((_, index) => <div className="market-skeleton" key={index}><i /><span /><span /><b /></div>)}</div>
-          ) : courses.length ? (
+
+          {loading && courses.length === 0 ? (
+            <div className="market-course-grid">
+              {Array.from({ length: 6 }).map((_, index) => (
+                <div className="market-skeleton" key={index}><i /><span /><span /><b /></div>
+              ))}
+            </div>
+          ) : courses.length > 0 ? (
             <>
-              <div className="market-course-grid">{courses.map((course) => <CourseCard key={course._id} course={course} />)}</div>
+              <div className="market-course-grid">
+                {courses.map((course) => <CourseCard key={course._id} course={course} />)}
+              </div>
               <Pagination pagination={pagination} onChange={(page) => updateQuery({ page })} />
             </>
           ) : !error ? (
-            <div className="discovery-empty"><span>⌕</span><strong>Không tìm thấy khóa học phù hợp</strong><p>Hãy thử thay đổi từ khóa hoặc điều chỉnh bộ lọc.</p><button className="btn" type="button" onClick={clearFilters}>Xóa bộ lọc</button></div>
+            <div className="discovery-empty">
+              <Search size={35} />
+              <strong>Chưa tìm thấy khóa học phù hợp</strong>
+              <p>Hãy thử từ khóa hoặc bộ lọc khác để tìm khóa học bạn muốn.</p>
+              <button type="button" onClick={clearFilters}><RotateCcw size={16} /> Xóa bộ lọc</button>
+            </div>
           ) : null}
         </section>
       </div>
