@@ -4,7 +4,7 @@ import { tokenStorage, refreshTokens } from "../api/client";
 const getSocketUrl = () => {
   const socketUrl = import.meta.env.VITE_SOCKET_URL;
 
-  if (socketUrl) return socketUrl.replace(/\/+$/, "");
+  if (socketUrl) return socketUrl;
 
   const apiUrl = import.meta.env.VITE_API_URL;
 
@@ -12,74 +12,62 @@ const getSocketUrl = () => {
     return new URL(apiUrl).origin;
   }
 
-  return undefined;
+  return window.location.origin;
 };
 
-export const createChatSocket = () => {
-  let disposed = false;
+export function createChatSocket() {
+  let destroyed = false;
   let refreshing = false;
-  let refreshAttempted = false;
 
   const socket = io(getSocketUrl(), {
-    path: "/socket.io",
     autoConnect: false,
     reconnection: true,
     reconnectionAttempts: Infinity,
     reconnectionDelay: 1000,
-    reconnectionDelayMax: 10000,
+    reconnectionDelayMax: 5000,
     timeout: 10000,
-
     auth: (callback) => {
-      callback({
-        token: tokenStorage.getAccess(),
-      });
+      callback({ token: tokenStorage.getAccess() || "" });
     },
   });
 
-  const reconnectWithNewToken = async () => {
-    if (disposed || refreshing || refreshAttempted) return;
-    if (!tokenStorage.getRefresh()) return;
+  const reconnectWithFreshToken = async () => {
+    if (destroyed || refreshing || !tokenStorage.getRefresh()) return;
 
     refreshing = true;
-    refreshAttempted = true;
 
     try {
       await refreshTokens();
 
-      if (disposed) return;
-
-      socket.disconnect();
-      socket.connect();
+      if (!destroyed) {
+        socket.disconnect();
+        socket.connect();
+      }
     } catch (error) {
-      console.error("Không thể xác thực lại Socket.IO:", error.message);
+      console.error("Không thể làm mới kết nối chat:", error);
     } finally {
       refreshing = false;
     }
   };
 
-  socket.on("connect", () => {
-    refreshAttempted = false;
-  });
-
-  socket.on("connect_error", (error) => {
+  const handleConnectError = (error) => {
     if (error.message === "UNAUTHORIZED") {
-      reconnectWithNewToken();
+      void reconnectWithFreshToken();
     }
-  });
+  };
 
-  socket.on("chat:reauth", reconnectWithNewToken);
+  const handleReauth = () => {
+    void reconnectWithFreshToken();
+  };
 
-  socket.on("disconnect", (reason) => {
-    if (reason === "io server disconnect" && !disposed) {
-      reconnectWithNewToken();
-    }
-  });
+  socket.on("connect_error", handleConnectError);
+  socket.on("chat:reauth", handleReauth);
 
   const destroy = () => {
-    disposed = true;
+    destroyed = true;
     socket.removeAllListeners();
     socket.disconnect();
   };
 
   return { socket, destroy };
-};
+}

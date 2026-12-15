@@ -1,15 +1,62 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircle, MessagesSquare, Search, SquarePen, Send, X, ArrowLeft, RefreshCw, Check, CheckCheck, BookOpen, ChevronUp, Lock, Wifi, WifiOff } from "lucide-react";
+import { MessageCircle, MessagesSquare, Search, SquarePen, Send, X, ArrowLeft, RefreshCw, Check, CheckCheck, BookOpen, ChevronUp, Lock, Wifi, WifiOff, Paperclip, ImagePlus, FileText, Download, FileSpreadsheet, Presentation, File, MoreHorizontal, Undo2, AlertTriangle } from "lucide-react";
 import { chatApi } from "../api/services";
 import { getErrorMessage } from "../api/client";
 import { useAuth } from "../context/auth-context";
-import { createChatSocket } from "../sockets/chatSocket";
+import { useChat } from "../context/chat-context";
 import Alert from "../components/Alert";
 import Pagination from "../components/Pagination";
 import "./MessagesPage.css";
 
 const PAGE_SIZE = 20;
 const MESSAGE_LIMIT = 30;
+
+const MAX_CHAT_FILES = 5;
+const MAX_CHAT_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_CHAT_TOTAL_SIZE = 20 * 1024 * 1024;
+
+const CHAT_IMAGE_TYPES = [".jpg", ".jpeg", ".png", ".webp"];
+const CHAT_DOCUMENT_TYPES = [".pdf", ".doc", ".docx", ".ppt", ".pptx", ".xls", ".xlsx"];
+const CHAT_ACCEPT = [...CHAT_IMAGE_TYPES, ...CHAT_DOCUMENT_TYPES].join(",");
+
+const getFileExtension = (name = "") => {
+  const index = name.lastIndexOf(".");
+  return index >= 0 ? name.slice(index).toLowerCase() : "";
+};
+
+const isImageFile = (file) => CHAT_IMAGE_TYPES.includes(getFileExtension(file.name));
+
+const formatFileSize = (bytes = 0) => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
+const getFileIcon = (name) => {
+  const extension = getFileExtension(name);
+
+  if (CHAT_IMAGE_TYPES.includes(extension)) return ImagePlus;
+  if ([".xls", ".xlsx"].includes(extension)) return FileSpreadsheet;
+  if ([".ppt", ".pptx"].includes(extension)) return Presentation;
+  if ([".doc", ".docx", ".pdf"].includes(extension)) return FileText;
+
+  return File;
+};
+
+const getAttachmentPreview = (content, attachments = []) => {
+  if (content) return content.slice(0, 300);
+  if (!attachments.length) return "";
+
+  if (attachments.every((item) => item.type === "image")) {
+    return `[Hình ảnh] ${attachments.length} ảnh`;
+  }
+
+  if (attachments.length === 1) {
+    return `[Tệp đính kèm] ${attachments[0].name}`.slice(0, 300);
+  }
+
+  return `[Tệp đính kèm] ${attachments.length} file`;
+};
 
 const getId = (value) => String(value?._id || value?.id || (typeof value === "string" ? value : ""));
 
@@ -22,10 +69,9 @@ const conversationTime = (value) => {
   return formatDate(value) === formatDate(new Date()) ? formatTime(value) : formatDate(value);
 };
 
-const compareMessages = (a, b) =>
-  new Date(a.createdAt) - new Date(b.createdAt) || getId(a).localeCompare(getId(b));
+const compareMessages = (a, b) => new Date(a.createdAt) - new Date(b.createdAt) || getId(a).localeCompare(getId(b));
 
-// Hợp nhất tin nhắn và chống trùng ID.
+// Hợp nhất tin nhắn, chống trùng ID và khôi phục nhầm tin đã thu hồi.
 const mergeMessages = (...groups) => {
   const map = new Map();
 
@@ -40,16 +86,26 @@ const mergeMessages = (...groups) => {
       receipts.set(getId(receipt.user), receipt);
     });
 
-    map.set(id, {
+    const merged = {
       ...previous,
       ...message,
       readBy: [...receipts.values()],
-    });
+    };
+
+    // Tin nhắn đã thu hồi không được phục hồi bởi dữ liệu cũ.
+    if (previous?.deletedAt || message.deletedAt) {
+      merged.deletedAt = previous?.deletedAt || message.deletedAt;
+      merged.content = "";
+      merged.attachments = [];
+    }
+
+    map.set(id, merged);
   });
 
   return [...map.values()].sort(compareMessages);
 };
 
+// Cập nhật trạng thái đã đọc.
 const applyReadReceipt = (messages, event) => {
   const through = messages.find((message) => getId(message) === getId(event.throughMessageId));
 
@@ -70,35 +126,340 @@ const applyReadReceipt = (messages, event) => {
   });
 };
 
+// ============================================================
 // AVATAR
-function Avatar({ user, large = false }) {
+// ============================================================
+
+function Avatar({ user, large = false, online = false, showStatus = false }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => { setFailed(false); }, [user?.avatarUrl]);
 
   return (
-    <div className={`cgn-chat-avatar ${large ? "large" : ""}`}>
-      {user?.avatarUrl && !failed ? (
-        <img src={user.avatarUrl} alt="" onError={() => setFailed(true)} />
-      ) : (
-        <span>{(user?.fullName || "U").trim().charAt(0).toUpperCase() || "U"}</span>
+    <div className="cgn-chat-avatar-wrapper">
+      <div className={`cgn-chat-avatar ${large ? "large" : ""}`}>
+        {user?.avatarUrl && !failed ? (
+          <img src={user.avatarUrl} alt="" onError={() => setFailed(true)} />
+        ) : (
+          <span>{(user?.fullName || "U").trim().charAt(0).toUpperCase() || "U"}</span>
+        )}
+      </div>
+
+      {showStatus && (
+        <span className={`cgn-chat-status-dot ${online ? "online" : "offline"}`} title={online ? "Đang hoạt động" : "Không hoạt động"} />
       )}
     </div>
   );
 }
 
+// ============================================================
+// FILE ATTACHMENTS
+// ============================================================
+
+function AttachmentItem({ attachment, conversationId, messageId }) {
+  const [imageUrl, setImageUrl] = useState("");
+  const [imageLoading, setImageLoading] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState("");
+
+  const downloadControllerRef = useRef(null);
+
+  const isImage = attachment.type === "image";
+  const FileIcon = getFileIcon(attachment.name);
+
+  // Tải ảnh thông qua API có xác thực.
+  useEffect(() => {
+    if (!isImage || !attachment._id || !conversationId || !messageId) return;
+
+    const controller = new AbortController();
+
+    let disposed = false;
+    let objectUrl = null;
+
+    setImageLoading(true);
+    setImageError(false);
+    setImageUrl("");
+
+    const loadImage = async () => {
+      try {
+        const blob = await chatApi.getAttachment(conversationId, messageId, attachment._id, controller.signal);
+
+        if (disposed) return;
+
+        if (!(blob instanceof Blob)) {
+          throw new Error("Dữ liệu ảnh không hợp lệ.");
+        }
+
+        objectUrl = URL.createObjectURL(blob);
+
+        setImageUrl(objectUrl);
+      } catch {
+        if (!disposed && !controller.signal.aborted) {
+          setImageError(true);
+        }
+      } finally {
+        if (!disposed) setImageLoading(false);
+      }
+    };
+
+    loadImage();
+
+    return () => {
+      disposed = true;
+      controller.abort();
+
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [isImage, conversationId, messageId, attachment._id]);
+
+  useEffect(() => {
+    return () => downloadControllerRef.current?.abort();
+  }, []);
+
+  // Tải tài liệu hoặc ảnh về máy.
+  const handleDownload = async () => {
+    if (downloadControllerRef.current || !attachment._id) return;
+
+    const controller = new AbortController();
+
+    downloadControllerRef.current = controller;
+
+    setDownloading(true);
+    setDownloadError("");
+
+    try {
+      const blob = await chatApi.downloadAttachment(conversationId, messageId, attachment._id, controller.signal);
+
+      if (controller.signal.aborted) return;
+
+      if (!(blob instanceof Blob)) {
+        throw new Error("Dữ liệu file không hợp lệ.");
+      }
+
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download = attachment.name || "attachment";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      if (!controller.signal.aborted) {
+        setDownloadError("Không thể tải file. Vui lòng thử lại.");
+      }
+    } finally {
+      downloadControllerRef.current = null;
+
+      if (!controller.signal.aborted) setDownloading(false);
+    }
+  };
+
+  const openImage = () => {
+    if (!imageUrl) return;
+
+    window.open(imageUrl, "_blank", "noopener,noreferrer");
+  };
+
+  if (isImage) {
+    return (
+      <div className="cgn-chat-image-attachment">
+        {imageLoading ? (
+          <div className="cgn-chat-image-placeholder">
+            <RefreshCw size={23} className="cgn-chat-spin" />
+            <span>Đang tải ảnh...</span>
+          </div>
+        ) : imageError || !imageUrl ? (
+          <div className="cgn-chat-image-placeholder">
+            <ImagePlus size={25} />
+            <span>Không thể tải ảnh</span>
+          </div>
+        ) : (
+          <button type="button" className="cgn-chat-image-open" onClick={openImage} title="Xem ảnh kích thước đầy đủ">
+            <img src={imageUrl} alt={attachment.name} onError={() => setImageError(true)} />
+          </button>
+        )}
+
+        <div className="cgn-chat-image-footer">
+          <span title={attachment.name}>{attachment.name}</span>
+
+          <button type="button" className="cgn-chat-attachment-download" onClick={handleDownload} disabled={downloading} title="Tải ảnh xuống" aria-label="Tải ảnh xuống">
+            {downloading ? <RefreshCw size={16} className="cgn-chat-spin" /> : <Download size={16} />}
+          </button>
+        </div>
+
+        {downloadError && <small className="cgn-chat-file-error">{downloadError}</small>}
+      </div>
+    );
+  }
+
+  return (
+    <div className="cgn-chat-file-attachment">
+      <div className={`cgn-chat-file-icon file-${getFileExtension(attachment.name).slice(1)}`}>
+        <FileIcon size={24} strokeWidth={1.8} />
+      </div>
+
+      <div className="cgn-chat-file-info">
+        <strong title={attachment.name}>{attachment.name || "Tài liệu đính kèm"}</strong>
+
+        <small>
+          {getFileExtension(attachment.name).slice(1).toUpperCase() || "FILE"} · {formatFileSize(attachment.sizeBytes)}
+        </small>
+
+        {downloadError && <small className="cgn-chat-file-error">{downloadError}</small>}
+      </div>
+
+      <button type="button" className="cgn-chat-attachment-download" onClick={handleDownload} disabled={downloading} title="Tải tài liệu xuống" aria-label="Tải tài liệu xuống">
+        {downloading ? <RefreshCw size={19} className="cgn-chat-spin" /> : <Download size={19} />}
+      </button>
+    </div>
+  );
+}
+
+// ============================================================
+// SELECTED FILE PREVIEW
+// ============================================================
+
+function SelectedFilePreview({ item, onRemove, disabled }) {
+  const [previewUrl, setPreviewUrl] = useState("");
+  const FileIcon = getFileIcon(item.file.name);
+
+  useEffect(() => {
+    if (!isImageFile(item.file)) return;
+
+    const url = URL.createObjectURL(item.file);
+
+    setPreviewUrl(url);
+
+    return () => URL.revokeObjectURL(url);
+  }, [item.file]);
+
+  return (
+    <div className="cgn-chat-selected-file">
+      {previewUrl ? (
+        <img className="cgn-chat-selected-thumbnail" src={previewUrl} alt={item.file.name} />
+      ) : (
+        <div className="cgn-chat-selected-file-icon">
+          <FileIcon size={23} />
+        </div>
+      )}
+
+      <div className="cgn-chat-selected-file-info">
+        <strong title={item.file.name}>{item.file.name}</strong>
+        <small>{formatFileSize(item.file.size)}</small>
+      </div>
+
+      <button type="button" className="cgn-chat-remove-file" onClick={() => onRemove(item.id)} disabled={disabled} title="Xóa file đính kèm" aria-label={`Xóa ${item.file.name}`}>
+        <X size={15} />
+      </button>
+    </div>
+  );
+} 
+
+// ============================================================
 // MESSAGE BUBBLE
-function MessageBubble({ message, currentUserId }) {
+// ============================================================
+
+function MessageBubble({ message, currentUserId, conversationId, onRecall, recalling }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
   const mine = getId(message.sender) === currentUserId;
   const read = message.readBy?.some((item) => getId(item.user) && getId(item.user) !== currentUserId);
+  const attachments = message.deletedAt ? [] : message.attachments || [];
+
+  // Đóng menu khi nhấn ra ngoài.
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleOutside = (event) => {
+      if (!menuRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKey = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    if (message.deletedAt) setMenuOpen(false);
+  }, [message.deletedAt]);
 
   return (
     <div className={`cgn-chat-message ${mine ? "mine" : "received"}`}>
       {!mine && <Avatar user={message.sender} />}
 
       <div className="cgn-chat-message-body">
-        <div className={`cgn-chat-bubble ${message.deletedAt ? "deleted" : ""}`}>
-          {message.deletedAt ? "Tin nhắn đã được thu hồi" : message.content}
+        <div className="cgn-chat-bubble-row">
+
+          {/* MESSAGE ACTIONS */}
+          {mine && !message.deletedAt && (
+            <div className={`cgn-chat-message-actions ${menuOpen ? "active" : ""}`} ref={menuRef}>
+              <button
+                type="button"
+                className="cgn-chat-message-more"
+                title="Tùy chọn tin nhắn"
+                aria-label="Tùy chọn tin nhắn"
+                aria-expanded={menuOpen}
+                disabled={recalling}
+                onClick={() => setMenuOpen((previous) => !previous)}
+              >
+                <MoreHorizontal size={19} />
+              </button>
+
+              {menuOpen && (
+                <div className="cgn-chat-message-menu">
+                  <button type="button" onClick={() => {
+                    setMenuOpen(false);
+                    onRecall?.(message);
+                  }}>
+                    <Undo2 size={16} />
+                    <span>Thu hồi tin nhắn</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* MESSAGE CONTENT */}
+          <div className={`cgn-chat-bubble ${message.deletedAt ? "deleted" : ""} ${attachments.length ? "has-attachments" : ""}`}>
+            {message.deletedAt ? (
+              <span className="cgn-chat-recalled-text">Tin nhắn đã được thu hồi</span>
+            ) : (
+              <>
+                {message.content && (
+                  <div className="cgn-chat-bubble-text">{message.content}</div>
+                )}
+
+                {attachments.length > 0 && (
+                  <div className="cgn-chat-attachments">
+                    {attachments.map((attachment, index) => (
+                      <AttachmentItem
+                        key={attachment._id || index}
+                        attachment={attachment}
+                        conversationId={conversationId || getId(message.conversation)}
+                        messageId={getId(message)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
         </div>
 
         <div className="cgn-chat-message-meta">
@@ -115,15 +476,21 @@ function MessageBubble({ message, currentUserId }) {
   );
 }
 
+// ============================================================
 // MAIN COMPONENT
+// ============================================================
+
 export default function MessagesPage() {
   const { user } = useAuth();
+  const { socket, connected, unreadCount: unreadTotal, refreshUnread } = useChat();
+
   const currentUserId = getId(user);
   const isInstructor = user?.role === "instructor";
 
   // SOCKET STATE
-  const [connected, setConnected] = useState(false);
   const [pageVisible, setPageVisible] = useState(document.visibilityState === "visible");
+  const [onlineUsers, setOnlineUsers] = useState({});
+  const [typingUsers, setTypingUsers] = useState({});
 
   // CONVERSATION STATE
   const [conversations, setConversations] = useState([]);
@@ -133,7 +500,6 @@ export default function MessagesPage() {
   const [conversationKeyword, setConversationKeyword] = useState("");
   const [listLoading, setListLoading] = useState(true);
   const [listError, setListError] = useState("");
-  const [unreadTotal, setUnreadTotal] = useState(0);
 
   // MESSAGE STATE
   const [selected, setSelected] = useState(null);
@@ -143,10 +509,15 @@ export default function MessagesPage() {
   const [olderLoading, setOlderLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [recallTarget, setRecallTarget] = useState(null);
+  const [recalling, setRecalling] = useState(false);
+  const [recallError, setRecallError] = useState("");
 
   // COMPOSER STATE
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   // CONTACT STATE
   const [contactOpen, setContactOpen] = useState(false);
@@ -164,7 +535,6 @@ export default function MessagesPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   // REFS
-  const socketRef = useRef(null);
   const messageListRef = useRef(null);
   const composerRef = useRef(null);
   const selectedIdRef = useRef(null);
@@ -186,11 +556,34 @@ export default function MessagesPage() {
   const pendingSyncRef = useRef(false);
   const messagesRef = useRef([]);
 
+  const fileInputRef = useRef(null);
+  const imageInputRef = useRef(null);
+  const nextFileIdRef = useRef(0);
+  const recallLock = useRef(false);
+
+  // TYPING REFS
+  const typingTimerRef = useRef(null);
+  const typingSentRef = useRef(0);
+  const typingConversationRef = useRef(null);
+  const incomingTypingTimersRef = useRef(new Map());
+
   const selectedId = getId(selected);
+  const selectedOnline = connected && onlineUsers[selectedId] === true;
+  const presenceKnown = connected && Object.prototype.hasOwnProperty.call(onlineUsers, selectedId);
+
+  const selectedTyping = connected && Object.values(typingUsers).some((item) =>
+    item.conversationId === selectedId && item.userId === getId(selected?.otherUser)
+  );
+
+  const isConversationTyping = (id) => connected && Object.values(typingUsers).some((item) => item.conversationId === id);
 
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
+
+  // ==========================================================
+  // SCROLL HELPERS
+  // ==========================================================
 
   const scrollBottom = () => {
     requestAnimationFrame(() => {
@@ -202,7 +595,6 @@ export default function MessagesPage() {
 
   const isNearBottom = () => {
     const container = messageListRef.current;
-
     if (!container) return true;
 
     return container.scrollHeight - container.scrollTop - container.clientHeight < 150;
@@ -210,22 +602,20 @@ export default function MessagesPage() {
 
   const isChatVisible = () => {
     if (document.visibilityState !== "visible") return false;
-
     return window.innerWidth > 800 || mobileChat;
   };
 
+  // ==========================================================
+  // REFRESH HELPERS
+  // ==========================================================
+
   const refreshList = () => setReloadKey((value) => value + 1);
 
-  // Debounce cập nhật danh sách.
   const scheduleListRefresh = () => {
     clearTimeout(listTimerRef.current);
-
-    listTimerRef.current = setTimeout(() => {
-      refreshList();
-    }, 250);
+    listTimerRef.current = setTimeout(refreshList, 250);
   };
 
-  // Debounce đồng bộ lịch sử.
   const scheduleMessageSync = () => {
     clearTimeout(syncTimerRef.current);
 
@@ -241,7 +631,10 @@ export default function MessagesPage() {
     }
   };
 
+  // ==========================================================
   // LOAD CONVERSATIONS
+  // ==========================================================
+
   useEffect(() => {
     if (!currentUserId) return;
 
@@ -252,11 +645,7 @@ export default function MessagesPage() {
       setListError("");
 
       try {
-        const result = await chatApi.conversations({
-          page: conversationPage,
-          limit: PAGE_SIZE,
-          keyword: conversationKeyword,
-        });
+        const result = await chatApi.conversations({ page: conversationPage, limit: PAGE_SIZE, keyword: conversationKeyword });
 
         if (cancelled) return;
 
@@ -283,22 +672,13 @@ export default function MessagesPage() {
 
   // LOAD UNREAD COUNT
   useEffect(() => {
-    if (!currentUserId) return;
+    if (currentUserId) refreshUnread();
+  }, [currentUserId, reloadKey, refreshUnread]);
 
-    let cancelled = false;
-
-    chatApi.unreadCount()
-      .then((result) => {
-        if (!cancelled) setUnreadTotal(result.data?.unreadCount || 0);
-      })
-      .catch((error) => {
-        console.error("Không thể tải số tin nhắn chưa đọc:", error);
-      });
-
-    return () => { cancelled = true; };
-  }, [currentUserId, reloadKey]);
-
+  // ==========================================================
   // LOAD CONTACTS
+  // ==========================================================
+
   useEffect(() => {
     if (!contactOpen || !currentUserId) return;
 
@@ -309,11 +689,7 @@ export default function MessagesPage() {
       setContactError("");
 
       try {
-        const result = await chatApi.contacts({
-          page: contactPage,
-          limit: PAGE_SIZE,
-          keyword: contactKeyword,
-        });
+        const result = await chatApi.contacts({ page: contactPage, limit: PAGE_SIZE, keyword: contactKeyword });
 
         if (cancelled) return;
 
@@ -331,7 +707,218 @@ export default function MessagesPage() {
     return () => { cancelled = true; };
   }, [currentUserId, contactOpen, contactPage, contactKeyword]);
 
+  // ==========================================================
+  // ONLINE / OFFLINE
+  // ==========================================================
+
+  useEffect(() => {
+    if (!socket || !connected) return;
+
+    const conversationIds = [...new Set([...conversations.map(getId), selectedId].filter(Boolean))];
+
+    if (!conversationIds.length) return;
+
+    const requestPresence = () => {
+      if (socket.connected) {
+        socket.emit("chat:presence:get", { conversationIds });
+      }
+    };
+
+    const timer = setTimeout(requestPresence, 350);
+    const interval = setInterval(requestPresence, 30000);
+
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+    };
+  }, [socket, connected, conversations, selectedId]);
+
+  // ==========================================================
+  // TYPING HELPERS
+  // ==========================================================
+
+  const stopTyping = () => {
+    clearTimeout(typingTimerRef.current);
+    typingTimerRef.current = null;
+
+    const conversationId = typingConversationRef.current;
+
+    if (socket?.connected && conversationId) {
+      socket.emit("chat:typing", { conversationId, typing: false });
+    }
+
+    typingConversationRef.current = null;
+    typingSentRef.current = 0;
+  };
+
+  const handleDraftChange = (event) => {
+    const value = event.target.value;
+
+    setDraft(value);
+
+    if (!value.trim() || !socket?.connected || !selectedId || !selected?.canSendMessage) {
+      stopTyping();
+      return;
+    }
+
+    const now = Date.now();
+
+    typingConversationRef.current = selectedId;
+
+    // Không phát sự kiện liên tục mỗi khi nhấn một phím.
+    if (now - typingSentRef.current >= 1000) {
+      socket.emit("chat:typing", { conversationId: selectedId, typing: true });
+      typingSentRef.current = now;
+    }
+
+    clearTimeout(typingTimerRef.current);
+
+    typingTimerRef.current = setTimeout(stopTyping, 3000);
+  };
+
+  // ==========================================================
+  // RECEIVE PRESENCE & TYPING
+  // ==========================================================
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const clearConversationTyping = (conversationId) => {
+      for (const [key, timer] of incomingTypingTimersRef.current.entries()) {
+        if (key.startsWith(`${conversationId}:`)) {
+          clearTimeout(timer);
+          incomingTypingTimersRef.current.delete(key);
+        }
+      }
+
+      setTypingUsers((previous) => Object.fromEntries(
+        Object.entries(previous).filter(([, item]) => item.conversationId !== conversationId)
+      ));
+    };
+
+    const handlePresence = (event) => {
+      if (!event?.conversationId) return;
+
+      const conversationId = String(event.conversationId);
+
+      setOnlineUsers((previous) => ({
+        ...previous,
+        [conversationId]: Boolean(event.online),
+      }));
+
+      if (!event.online) clearConversationTyping(conversationId);
+    };
+
+    const handlePresenceList = (items) => {
+      if (!Array.isArray(items)) return;
+
+      setOnlineUsers((previous) => {
+        const next = { ...previous };
+
+        items.forEach((item) => {
+          if (item?.conversationId) {
+            next[String(item.conversationId)] = Boolean(item.online);
+          }
+        });
+
+        return next;
+      });
+
+      items.forEach((item) => {
+        if (item?.conversationId && !item.online) {
+          clearConversationTyping(String(item.conversationId));
+        }
+      });
+    };
+
+    const handleTyping = (event) => {
+      if (!event?.conversationId || !event?.userId) return;
+      if (String(event.userId) === currentUserId) return;
+
+      const conversationId = String(event.conversationId);
+      const userId = String(event.userId);
+      const key = `${conversationId}:${userId}:${event.sourceId || ""}`;
+
+      clearTimeout(incomingTypingTimersRef.current.get(key));
+      incomingTypingTimersRef.current.delete(key);
+
+      const removeTyping = () => {
+        setTypingUsers((previous) => {
+          if (!previous[key]) return previous;
+
+          const next = { ...previous };
+          delete next[key];
+
+          return next;
+        });
+      };
+
+      if (event.typing) {
+        setTypingUsers((previous) => ({
+          ...previous,
+          [key]: { ...event, conversationId, userId },
+        }));
+
+        const timer = setTimeout(() => {
+          removeTyping();
+          incomingTypingTimersRef.current.delete(key);
+        }, 4000);
+
+        incomingTypingTimersRef.current.set(key, timer);
+      } else {
+        removeTyping();
+      }
+    };
+
+    const handleDisconnect = () => {
+      setOnlineUsers({});
+      setTypingUsers({});
+
+      clearTimeout(typingTimerRef.current);
+      typingConversationRef.current = null;
+      typingSentRef.current = 0;
+
+      incomingTypingTimersRef.current.forEach((timer) => clearTimeout(timer));
+      incomingTypingTimersRef.current.clear();
+    };
+
+    socket.on("chat:presence", handlePresence);
+    socket.on("chat:presence:list", handlePresenceList);
+    socket.on("chat:typing", handleTyping);
+    socket.on("disconnect", handleDisconnect);
+
+    return () => {
+      socket.off("chat:presence", handlePresence);
+      socket.off("chat:presence:list", handlePresenceList);
+      socket.off("chat:typing", handleTyping);
+      socket.off("disconnect", handleDisconnect);
+
+      incomingTypingTimersRef.current.forEach((timer) => clearTimeout(timer));
+      incomingTypingTimersRef.current.clear();
+    };
+  }, [socket, currentUserId]);
+
+  // STOP TYPING WHEN LEAVING CONVERSATION
+  useEffect(() => {
+    return () => {
+      clearTimeout(typingTimerRef.current);
+
+      if (socket?.connected && typingConversationRef.current) {
+        socket.emit("chat:typing", {
+          conversationId: typingConversationRef.current,
+          typing: false,
+        });
+      }
+
+      typingConversationRef.current = null;
+      typingSentRef.current = 0;
+    };
+  }, [socket, selectedId]);
+
+  // ==========================================================
   // MARK AS READ
+  // ==========================================================
+
   const markRead = async (id, items) => {
     if (!id || selectedIdRef.current !== id || !isChatVisible() || readLock.current) return;
 
@@ -371,13 +958,10 @@ export default function MessagesPage() {
     } catch (error) {
       console.error("Không thể đánh dấu đã đọc:", error);
     } finally {
-      if (request === openRequestRef.current) {
-        readLock.current = false;
-      }
+      if (request === openRequestRef.current) readLock.current = false;
     }
   };
 
-  // Tự đánh dấu khi cuộc trò chuyện đang được hiển thị.
   useEffect(() => {
     if (!selectedId || messageLoading || !pageVisible || !isChatVisible()) return;
 
@@ -388,13 +972,17 @@ export default function MessagesPage() {
     return () => clearTimeout(timer);
   }, [selectedId, messages, messageLoading, mobileChat, pageVisible]);
 
+  // ==========================================================
   // OPEN CONVERSATION
+  // ==========================================================
+
   const openConversation = async (conversation) => {
-    if (sendLock.current) return;
+    if (sendLock.current || recallLock.current) return;
 
     const id = getId(conversation);
-
     if (!id) return;
+
+    stopTyping();
 
     const request = ++openRequestRef.current;
 
@@ -413,6 +1001,10 @@ export default function MessagesPage() {
     setMessages([]);
     setMessagePagination(null);
     setDraft("");
+    setSelectedFiles([]);
+    setUploadProgress(0);
+    setRecallTarget(null);
+    setRecallError("");
     setChatError("");
     setMobileChat(true);
     setMessageLoading(true);
@@ -427,11 +1019,7 @@ export default function MessagesPage() {
 
       if (request !== openRequestRef.current) return;
 
-      const items = mergeMessages(
-        messagesResult.data || [],
-        realtimeBufferRef.current
-      );
-
+      const items = mergeMessages(messagesResult.data || [], realtimeBufferRef.current);
       const merged = readBufferRef.current.reduce(applyReadReceipt, items);
 
       realtimeBufferRef.current = [];
@@ -443,9 +1031,7 @@ export default function MessagesPage() {
 
       scrollBottom();
     } catch (error) {
-      if (request === openRequestRef.current) {
-        setChatError(getErrorMessage(error));
-      }
+      if (request === openRequestRef.current) setChatError(getErrorMessage(error));
     } finally {
       if (request === openRequestRef.current) {
         loadingLock.current = false;
@@ -455,7 +1041,10 @@ export default function MessagesPage() {
     }
   };
 
+  // ==========================================================
   // START CONVERSATION
+  // ==========================================================
+
   const startConversation = async (contact) => {
     if (createLock.current || sendLock.current) return;
 
@@ -483,8 +1072,9 @@ export default function MessagesPage() {
     }
   };
 
-  // OPEN CONTACT DIALOG
   const openContacts = () => {
+    stopTyping();
+
     setContactSearch("");
     setContactKeyword("");
     setContactPage(1);
@@ -494,16 +1084,12 @@ export default function MessagesPage() {
     setContactOpen(true);
   };
 
-  // LOAD OLDER MESSAGES - CURSOR PAGINATION
-  const loadOlderMessages = async () => {
-    if (
-      !selectedId ||
-      olderLock.current ||
-      loadingLock.current ||
-      syncLock.current ||
-      sendLock.current
-    ) return;
+  // ==========================================================
+  // LOAD OLDER MESSAGES
+  // ==========================================================
 
+  const loadOlderMessages = async () => {
+    if (!selectedId || olderLock.current || loadingLock.current || syncLock.current || sendLock.current) return;
     if (!messagePagination?.hasMore || !messages.length) return;
 
     const id = selectedId;
@@ -520,10 +1106,7 @@ export default function MessagesPage() {
     setChatError("");
 
     try {
-      const result = await chatApi.messages(id, {
-        before,
-        limit: MESSAGE_LIMIT,
-      });
+      const result = await chatApi.messages(id, { before, limit: MESSAGE_LIMIT });
 
       if (request !== openRequestRef.current) return;
 
@@ -532,8 +1115,7 @@ export default function MessagesPage() {
 
       requestAnimationFrame(() => {
         if (messageListRef.current && selectedIdRef.current === id) {
-          messageListRef.current.scrollTop =
-            previousTop + messageListRef.current.scrollHeight - previousHeight;
+          messageListRef.current.scrollTop = previousTop + messageListRef.current.scrollHeight - previousHeight;
         }
       });
     } catch (error) {
@@ -547,15 +1129,103 @@ export default function MessagesPage() {
     }
   };
 
-  // SEND MESSAGE
+  // ============================================================
+  // SELECT ATTACHMENTS
+  // ============================================================
+
+  const handleSelectFiles = (event) => {
+    const files = Array.from(event.target.files || []);
+
+    event.target.value = "";
+
+    if (!files.length || sending || sendLock.current) return;
+
+    setChatError("");
+
+    const nextFiles = [...selectedFiles];
+    const errors = [];
+
+    let totalSize = nextFiles.reduce((sum, item) => sum + item.file.size, 0);
+
+    for (const file of files) {
+      const extension = getFileExtension(file.name);
+
+      if (![...CHAT_IMAGE_TYPES, ...CHAT_DOCUMENT_TYPES].includes(extension)) {
+        errors.push(`File "${file.name}" không được hỗ trợ.`);
+        continue;
+      }
+
+      if (!file.size) {
+        errors.push(`File "${file.name}" không có nội dung.`);
+        continue;
+      }
+
+      if (file.size > MAX_CHAT_FILE_SIZE) {
+        errors.push(`File "${file.name}" vượt quá 10 MB.`);
+        continue;
+      }
+
+      const duplicated = nextFiles.some((item) =>
+        item.file.name === file.name &&
+        item.file.size === file.size &&
+        item.file.lastModified === file.lastModified
+      );
+
+      if (duplicated) continue;
+
+      if (nextFiles.length >= MAX_CHAT_FILES) {
+        errors.push("Chỉ được gửi tối đa 5 file mỗi tin nhắn.");
+        break;
+      }
+
+      if (totalSize + file.size > MAX_CHAT_TOTAL_SIZE) {
+        errors.push("Tổng dung lượng file không được vượt quá 20 MB.");
+        continue;
+      }
+
+      nextFiles.push({
+        id: ++nextFileIdRef.current,
+        file,
+      });
+
+      totalSize += file.size;
+    }
+
+    setSelectedFiles(nextFiles);
+
+    if (errors.length) {
+      setChatError(errors.join(" "));
+    }
+  };
+
+  const removeSelectedFile = (id) => {
+    if (sending || sendLock.current) return;
+
+    setSelectedFiles((previous) => previous.filter((item) => item.id !== id));
+
+    setChatError("");
+  };
+
+  const clearSelectedFiles = () => {
+    if (sending || sendLock.current) return;
+
+    setSelectedFiles([]);
+    setChatError("");
+  };
+
+  // ============================================================
+  // SEND MESSAGE & ATTACHMENTS
+  // ============================================================
+
   const sendMessage = async (event) => {
     event?.preventDefault();
 
     const content = draft.trim();
+    const files = selectedFiles.map((item) => item.file);
 
     if (
       !selectedId ||
-      !content ||
+      (!content && !files.length) ||
       !selected?.canSendMessage ||
       sendLock.current ||
       loadingLock.current ||
@@ -567,17 +1237,50 @@ export default function MessagesPage() {
       return;
     }
 
+    if (files.length > MAX_CHAT_FILES) {
+      setChatError("Chỉ được gửi tối đa 5 file mỗi tin nhắn.");
+      return;
+    }
+
+    if (files.some((file) => file.size > MAX_CHAT_FILE_SIZE)) {
+      setChatError("Mỗi file không được vượt quá 10 MB.");
+      return;
+    }
+
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+
+    if (totalSize > MAX_CHAT_TOTAL_SIZE) {
+      setChatError("Tổng dung lượng file không được vượt quá 20 MB.");
+      return;
+    }
+
     const id = selectedId;
     const request = openRequestRef.current;
 
     sendLock.current = true;
 
+    stopTyping();
+
     setSending(true);
+    setUploadProgress(0);
     setChatError("");
 
     try {
-      const result = await chatApi.sendMessage(id, content);
+      const result = await chatApi.sendMessage(id, content, files, (progressEvent) => {
+        if (!progressEvent.total) return;
+
+        const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+
+        if (request === openRequestRef.current) {
+          setUploadProgress(Math.min(100, percent));
+        }
+      });
+
       const message = result.data;
+
+      if (!message?._id) {
+        throw new Error("Không nhận được thông tin tin nhắn.");
+      }
 
       if (selectedIdRef.current === id && request === openRequestRef.current) {
         if (syncLock.current) {
@@ -585,11 +1288,15 @@ export default function MessagesPage() {
         }
 
         setMessages((previous) => mergeMessages(previous, [message]));
+
         setDraft("");
+        setSelectedFiles([]);
+        setUploadProgress(0);
 
         scrollBottom();
       }
 
+      // Cập nhật nội dung tin nhắn cuối cùng.
       setConversations((previous) => {
         const item = previous.find((conversation) => getId(conversation) === id);
 
@@ -603,7 +1310,7 @@ export default function MessagesPage() {
           {
             ...item,
             lastMessageAt: message.createdAt,
-            lastMessagePreview: content.slice(0, 300),
+            lastMessagePreview: getAttachmentPreview(content, message.attachments || []),
           },
           ...previous.filter((conversation) => getId(conversation) !== id),
         ];
@@ -623,16 +1330,16 @@ export default function MessagesPage() {
       }
     } finally {
       sendLock.current = false;
+
       setSending(false);
+      setUploadProgress(0);
+
       runPendingSync();
 
-      requestAnimationFrame(() => {
-        composerRef.current?.focus();
-      });
+      requestAnimationFrame(() => composerRef.current?.focus());
     }
   };
 
-  // ENTER TO SEND
   const handleComposerKey = (event) => {
     if (event.nativeEvent.isComposing) return;
 
@@ -642,18 +1349,77 @@ export default function MessagesPage() {
     }
   };
 
+  // ============================================================
+  // RECALL MESSAGE
+  // ============================================================
+
+  const openRecallDialog = (message) => {
+    if (!message?._id || message.deletedAt || recallLock.current) return;
+    if (getId(message.sender) !== currentUserId) return;
+
+    setRecallError("");
+    setRecallTarget(message);
+  };
+
+  const closeRecallDialog = () => {
+    if (recallLock.current) return;
+
+    setRecallTarget(null);
+    setRecallError("");
+  };
+
+  const confirmRecallMessage = async () => {
+    if (!selectedId || !recallTarget?._id || recallLock.current) return;
+
+    const id = selectedId;
+    const messageId = getId(recallTarget);
+    const request = openRequestRef.current;
+
+    recallLock.current = true;
+
+    setRecalling(true);
+    setRecallError("");
+
+    try {
+      const result = await chatApi.recallMessage(id, messageId);
+
+      const message = result.data;
+
+      if (!message?._id || !message.deletedAt) {
+        throw new Error("Không nhận được trạng thái thu hồi.");
+      }
+
+      if (selectedIdRef.current === id && request === openRequestRef.current) {
+        if (loadingLock.current || syncLock.current) {
+          realtimeBufferRef.current = mergeMessages(realtimeBufferRef.current, [message]);
+        }
+
+        setMessages((previous) => mergeMessages(previous, [message]));
+      }
+
+      // Cập nhật danh sách trò chuyện và số tin chưa đọc.
+      scheduleListRefresh();
+      refreshUnread();
+
+      setRecallTarget(null);
+    } catch (error) {
+      setRecallError(getErrorMessage(error));
+    } finally {
+      recallLock.current = false;
+      setRecalling(false);
+    }
+  };
+
+  // ==========================================================
   // SYNC CURRENT MESSAGES
+  // ==========================================================
+
   const syncCurrentMessages = async () => {
     const id = selectedIdRef.current;
 
     if (!id) return;
 
-    if (
-      loadingLock.current ||
-      olderLock.current ||
-      syncLock.current ||
-      sendLock.current
-    ) {
+    if (loadingLock.current || olderLock.current || syncLock.current || sendLock.current) {
       pendingSyncRef.current = true;
       return;
     }
@@ -674,11 +1440,7 @@ export default function MessagesPage() {
         chatApi.messages(id, { page: 1, limit: MESSAGE_LIMIT }),
       ]);
 
-      if (
-        selectedIdRef.current !== id ||
-        request !== openRequestRef.current ||
-        sequence !== syncSequenceRef.current
-      ) return;
+      if (selectedIdRef.current !== id || request !== openRequestRef.current || sequence !== syncSequenceRef.current) return;
 
       const latest = mergeMessages(result.data || [], realtimeBufferRef.current);
       const receipts = [...readBufferRef.current];
@@ -686,17 +1448,12 @@ export default function MessagesPage() {
 
       const latestIds = new Set(latest.map(getId));
       const hasOverlap = previousMessages.some((message) => latestIds.has(getId(message)));
-
-      // Nếu mất kết nối lâu và có khoảng trống lịch sử,
-      // tải lại cửa sổ tin nhắn mới nhất để tránh bỏ sót.
       const preserveHistory = previousMessages.length > 0 && hasOverlap;
 
       setSelected(detail.data);
 
       setMessages((previous) => {
-        const merged = preserveHistory
-          ? mergeMessages(previous, latest)
-          : mergeMessages(latest);
+        const merged = preserveHistory ? mergeMessages(previous, latest) : mergeMessages(latest);
 
         return receipts.reduce(applyReadReceipt, merged);
       });
@@ -712,9 +1469,7 @@ export default function MessagesPage() {
 
       if (shouldScroll || !preserveHistory) scrollBottom();
     } catch (error) {
-      if (request === openRequestRef.current) {
-        setChatError(getErrorMessage(error));
-      }
+      if (request === openRequestRef.current) setChatError(getErrorMessage(error));
     } finally {
       if (request === openRequestRef.current && sequence === syncSequenceRef.current) {
         syncLock.current = false;
@@ -724,7 +1479,10 @@ export default function MessagesPage() {
     }
   };
 
+  // ============================================================
   // RECEIVE REALTIME MESSAGE
+  // ============================================================
+
   const handleRealtimeMessage = ({ conversationId, message }) => {
     if (!message?._id) return;
 
@@ -742,12 +1500,21 @@ export default function MessagesPage() {
 
     setMessages((previous) => mergeMessages(previous, [message]));
 
+    // Thu hồi không phải tin nhắn mới nên không tự cuộn xuống.
+    if (message.deletedAt) {
+      refreshUnread();
+      return;
+    }
+
     if (shouldScroll || getId(message.sender) === currentUserId) {
       scrollBottom();
     }
   };
 
+  // ==========================================================
   // RECEIVE READ RECEIPT
+  // ==========================================================
+
   const handleRealtimeRead = (event) => {
     scheduleListRefresh();
 
@@ -757,18 +1524,13 @@ export default function MessagesPage() {
       readBufferRef.current.push(event);
     }
 
-    const hasAnchor = messagesRef.current.some((message) =>
-      getId(message) === getId(event.throughMessageId)
-    );
+    const hasAnchor = messagesRef.current.some((message) => getId(message) === getId(event.throughMessageId));
 
-    if (!hasAnchor && !loadingLock.current) {
-      scheduleMessageSync();
-    }
+    if (!hasAnchor && !loadingLock.current) scheduleMessageSync();
 
     setMessages((previous) => applyReadReceipt(previous, event));
   };
 
-  // MANUAL REFRESH
   const refreshCurrentChat = () => {
     refreshList();
     syncCurrentMessages();
@@ -781,42 +1543,33 @@ export default function MessagesPage() {
       message: handleRealtimeMessage,
       read: handleRealtimeRead,
       conversation: scheduleListRefresh,
+      stopTyping,
     };
   });
 
-  // SOCKET CONNECTION
+  // ==========================================================
+  // SHARED SOCKET CONNECTION
+  // ==========================================================
+
   useEffect(() => {
-    if (!currentUserId) return;
+    if (!socket || !currentUserId) return;
 
-    const { socket, destroy } = createChatSocket();
-
-    socketRef.current = socket;
-
-    socket.on("connect", () => {
-      setConnected(true);
+    const handleConnect = () => {
       refreshList();
       scheduleMessageSync();
-    });
+    };
 
-    socket.on("disconnect", () => {
-      setConnected(false);
-    });
-
-    socket.on("connect_error", () => {
-      setConnected(false);
-    });
-
-    socket.on("chat:message", (event) => {
+    const handleMessage = (event) => {
       realtimeHandlersRef.current.message?.(event);
-    });
+    };
 
-    socket.on("chat:read", (event) => {
+    const handleRead = (event) => {
       realtimeHandlersRef.current.read?.(event);
-    });
+    };
 
-    socket.on("chat:conversation", () => {
+    const handleConversation = () => {
       realtimeHandlersRef.current.conversation?.();
-    });
+    };
 
     const onVisibilityChange = () => {
       const visible = document.visibilityState === "visible";
@@ -826,33 +1579,39 @@ export default function MessagesPage() {
       if (visible) {
         refreshList();
         scheduleMessageSync();
+      } else {
+        realtimeHandlersRef.current.stopTyping?.();
       }
     };
 
+    socket.on("connect", handleConnect);
+    socket.on("chat:message", handleMessage);
+    socket.on("chat:read", handleRead);
+    socket.on("chat:conversation", handleConversation);
+
     document.addEventListener("visibilitychange", onVisibilityChange);
 
-    socket.connect();
+    if (socket.connected) handleConnect();
 
     return () => {
       clearTimeout(syncTimerRef.current);
       clearTimeout(listTimerRef.current);
 
+      socket.off("connect", handleConnect);
+      socket.off("chat:message", handleMessage);
+      socket.off("chat:read", handleRead);
+      socket.off("chat:conversation", handleConversation);
+
       document.removeEventListener("visibilitychange", onVisibilityChange);
 
-      openRequestRef.current += 1;
-      syncSequenceRef.current += 1;
-
-      selectedIdRef.current = null;
-      socketRef.current = null;
-      realtimeBufferRef.current = [];
-      readBufferRef.current = [];
-
-      destroy();
+      if (syncLock.current) pendingSyncRef.current = true;
     };
-  }, [currentUserId]);
+  }, [socket, currentUserId]);
 
+  // ==========================================================
   // FALLBACK POLLING
-  // Nếu Socket mất kết nối, REST API vẫn có thể tải tin nhắn.
+  // ==========================================================
+
   useEffect(() => {
     if (!currentUserId || connected) return;
 
@@ -876,15 +1635,17 @@ export default function MessagesPage() {
     if (!contactOpen) return;
 
     const handleKey = (event) => {
-      if (event.key === "Escape" && !createLock.current) {
-        setContactOpen(false);
-      }
+      if (event.key === "Escape" && !createLock.current) setContactOpen(false);
     };
 
     window.addEventListener("keydown", handleKey);
 
     return () => window.removeEventListener("keydown", handleKey);
   }, [contactOpen]);
+
+  // ==========================================================
+  // RENDER
+  // ==========================================================
 
   return (
     <div className="cgn-chat-page">
@@ -899,11 +1660,7 @@ export default function MessagesPage() {
 
           <h1>Tin nhắn</h1>
 
-          <p>
-            {isInstructor
-              ? "Trao đổi và hỗ trợ học viên trong quá trình học tập."
-              : "Trao đổi với giảng viên và giải đáp thắc mắc về khóa học."}
-          </p>
+          <p>{isInstructor ? "Trao đổi và hỗ trợ học viên trong quá trình học tập." : "Trao đổi với giảng viên và giải đáp thắc mắc về khóa học."}</p>
         </div>
 
         <div className="cgn-chat-header-right">
@@ -912,9 +1669,7 @@ export default function MessagesPage() {
             {connected ? "Đã kết nối" : "Mất kết nối realtime"}
           </span>
 
-          <div className="cgn-chat-page-icon">
-            <MessageCircle size={33} strokeWidth={1.7} />
-          </div>
+          <div className="cgn-chat-page-icon"><MessageCircle size={33} strokeWidth={1.7} /></div>
         </div>
       </header>
 
@@ -926,11 +1681,7 @@ export default function MessagesPage() {
             <div>
               <h2>
                 Trò chuyện
-                {unreadTotal > 0 && (
-                  <span className="cgn-chat-unread-total">
-                    {unreadTotal > 99 ? "99+" : unreadTotal}
-                  </span>
-                )}
+                {unreadTotal > 0 && <span className="cgn-chat-unread-total">{unreadTotal > 99 ? "99+" : unreadTotal}</span>}
               </h2>
 
               <small>Danh sách cuộc trò chuyện</small>
@@ -949,13 +1700,7 @@ export default function MessagesPage() {
           }}>
             <Search size={17} />
 
-            <input
-              placeholder="Tìm cuộc trò chuyện..."
-              value={conversationSearch}
-              onChange={(event) => setConversationSearch(event.target.value)}
-              maxLength={120}
-              aria-label="Tìm cuộc trò chuyện"
-            />
+            <input placeholder="Tìm cuộc trò chuyện..." value={conversationSearch} onChange={(event) => setConversationSearch(event.target.value)} maxLength={120} aria-label="Tìm cuộc trò chuyện" />
 
             {conversationSearch && (
               <button type="button" aria-label="Xóa tìm kiếm" onClick={() => {
@@ -981,12 +1726,7 @@ export default function MessagesPage() {
               <div className="cgn-chat-small-empty">
                 <MessageCircle size={30} />
                 <strong>Chưa có cuộc trò chuyện</strong>
-
-                <span>
-                  {conversationKeyword
-                    ? "Không tìm thấy kết quả phù hợp."
-                    : "Bắt đầu nhắn tin với người liên hệ."}
-                </span>
+                <span>{conversationKeyword ? "Không tìm thấy kết quả phù hợp." : "Bắt đầu nhắn tin với người liên hệ."}</span>
 
                 <button type="button" className="cgn-chat-btn" onClick={openContacts}>
                   Nhắn tin mới
@@ -1002,7 +1742,8 @@ export default function MessagesPage() {
                     openConversation(item);
                   }
                 }}>
-                  <Avatar user={item.otherUser} />
+
+                  <Avatar user={item.otherUser} showStatus={connected && Object.prototype.hasOwnProperty.call(onlineUsers, getId(item))} online={connected && onlineUsers[getId(item)] === true} />
 
                   <div className="cgn-chat-conversation-info">
                     <div className="cgn-chat-conversation-top">
@@ -1012,13 +1753,15 @@ export default function MessagesPage() {
 
                     <div className="cgn-chat-conversation-bottom">
                       <span className={item.unreadCount > 0 ? "unread-preview" : ""}>
-                        {item.lastMessagePreview || "Bắt đầu cuộc trò chuyện"}
+                        {isConversationTyping(getId(item)) ? (
+                          <span className="cgn-chat-typing-preview">Đang nhập...</span>
+                        ) : (
+                          item.lastMessagePreview || "Bắt đầu cuộc trò chuyện"
+                        )}
                       </span>
 
                       {item.unreadCount > 0 && (
-                        <b className="cgn-chat-unread">
-                          {item.unreadCount > 99 ? "99+" : item.unreadCount}
-                        </b>
+                        <b className="cgn-chat-unread">{item.unreadCount > 99 ? "99+" : item.unreadCount}</b>
                       )}
                     </div>
                   </div>
@@ -1042,54 +1785,50 @@ export default function MessagesPage() {
         <section className="cgn-chat-main">
           {!selected ? (
             <div className="cgn-chat-welcome">
-              <div className="cgn-chat-welcome-icon">
-                <MessagesSquare size={52} strokeWidth={1.4} />
-              </div>
+              <div className="cgn-chat-welcome-icon"><MessagesSquare size={52} strokeWidth={1.4} /></div>
 
               <h2>Chào mừng đến với Tin nhắn</h2>
 
-              <p>
-                Chọn một cuộc trò chuyện hoặc bắt đầu trao đổi với
-                {isInstructor ? " học viên" : " giảng viên"} của bạn.
-              </p>
+              <p>Chọn một cuộc trò chuyện hoặc bắt đầu trao đổi với {isInstructor ? "học viên" : "giảng viên"} của bạn.</p>
 
               <button type="button" className="cgn-chat-btn" onClick={openContacts}>
-                <SquarePen size={17} />
-                Bắt đầu trò chuyện
+                <SquarePen size={17} /> Bắt đầu trò chuyện
               </button>
             </div>
           ) : (
             <>
               {/* CHAT HEADER */}
               <header className="cgn-chat-main-header">
-                <button type="button" className="cgn-chat-icon-btn cgn-chat-mobile-back" aria-label="Quay lại" onClick={() => setMobileChat(false)}>
+                <button type="button" className="cgn-chat-icon-btn cgn-chat-mobile-back" aria-label="Quay lại" onClick={() => {
+                  stopTyping();
+                  setMobileChat(false);
+                }}>
                   <ArrowLeft size={21} />
                 </button>
 
-                <Avatar user={selected.otherUser} large />
+                <Avatar user={selected.otherUser} large showStatus={presenceKnown} online={selectedOnline} />
 
                 <div className="cgn-chat-person">
                   <h3>{selected.otherUser?.fullName || "Người dùng"}</h3>
-                  <span>{isInstructor ? "Học viên" : "Giảng viên"}</span>
+
+                  <div className="cgn-chat-person-status">
+                    <span>{isInstructor ? "Học viên" : "Giảng viên"}</span>
+                    <span className="cgn-chat-status-separator">·</span>
+
+                    <span className={selectedOnline ? "cgn-chat-online-text" : "cgn-chat-offline-text"}>
+                      {!presenceKnown ? "Chưa xác định" : selectedOnline ? "Đang hoạt động" : "Không hoạt động"}
+                    </span>
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  className="cgn-chat-icon-btn"
-                  title="Cập nhật tin nhắn"
-                  aria-label="Cập nhật tin nhắn"
-                  disabled={sending || messageLoading || syncing || olderLoading}
-                  onClick={refreshCurrentChat}
-                >
+                <button type="button" className="cgn-chat-icon-btn" title="Cập nhật tin nhắn" aria-label="Cập nhật tin nhắn" disabled={sending || messageLoading || syncing || olderLoading} onClick={refreshCurrentChat}>
                   <RefreshCw size={18} className={messageLoading || syncing ? "cgn-chat-spin" : ""} />
                 </button>
               </header>
 
               {/* CHAT ERROR */}
               {chatError && (
-                <div className="cgn-chat-error">
-                  <Alert>{chatError}</Alert>
-                </div>
+                <div className="cgn-chat-error"><Alert>{chatError}</Alert></div>
               )}
 
               {/* MESSAGE HISTORY */}
@@ -1102,16 +1841,8 @@ export default function MessagesPage() {
                 ) : (
                   <>
                     {messagePagination?.hasMore && (
-                      <button
-                        type="button"
-                        className="cgn-chat-load-older"
-                        disabled={olderLoading || sending || syncing}
-                        onClick={loadOlderMessages}
-                      >
-                        {olderLoading
-                          ? <RefreshCw size={14} className="cgn-chat-spin" />
-                          : <ChevronUp size={15} />}
-
+                      <button type="button" className="cgn-chat-load-older" disabled={olderLoading || sending || syncing} onClick={loadOlderMessages}>
+                        {olderLoading ? <RefreshCw size={14} className="cgn-chat-spin" /> : <ChevronUp size={15} />}
                         {olderLoading ? "Đang tải..." : "Tải tin nhắn cũ"}
                       </button>
                     )}
@@ -1120,18 +1851,12 @@ export default function MessagesPage() {
                       <div className="cgn-chat-small-empty conversation-empty">
                         <MessageCircle size={35} />
 
-                        <strong>
-                          {chatError ? "Không thể tải cuộc trò chuyện" : "Bắt đầu cuộc trò chuyện"}
-                        </strong>
+                        <strong>{chatError ? "Không thể tải cuộc trò chuyện" : "Bắt đầu cuộc trò chuyện"}</strong>
 
-                        <span>
-                          {chatError ? "Vui lòng thử cập nhật lại." : "Hãy gửi lời chào đầu tiên."}
-                        </span>
+                        <span>{chatError ? "Vui lòng thử cập nhật lại." : "Hãy gửi lời chào đầu tiên."}</span>
 
                         {chatError && (
-                          <button type="button" className="cgn-chat-btn" onClick={refreshCurrentChat}>
-                            Thử lại
-                          </button>
+                          <button type="button" className="cgn-chat-btn" onClick={refreshCurrentChat}>Thử lại</button>
                         )}
                       </div>
                     ) : (
@@ -1147,7 +1872,7 @@ export default function MessagesPage() {
                               </div>
                             )}
 
-                            <MessageBubble message={message} currentUserId={currentUserId} />
+                           <MessageBubble message={message} currentUserId={currentUserId} conversationId={selectedId} onRecall={openRecallDialog} recalling={recalling} />
                           </div>
                         );
                       })
@@ -1156,6 +1881,19 @@ export default function MessagesPage() {
                 )}
               </div>
 
+              {/* TYPING INDICATOR */}
+              {selectedTyping && !messageLoading && selected.canSendMessage && (
+                <div className="cgn-chat-typing-indicator" role="status">
+                  <div className="cgn-chat-typing-dots">
+                    <span />
+                    <span />
+                    <span />
+                  </div>
+
+                  <span>{selected.otherUser?.fullName || "Người dùng"} đang nhập tin nhắn...</span>
+                </div>
+              )}
+
               {/* MESSAGE COMPOSER */}
               {!messageLoading && !selected.canSendMessage ? (
                 <div className="cgn-chat-locked">
@@ -1163,37 +1901,125 @@ export default function MessagesPage() {
                   <span>Cuộc trò chuyện hiện không cho phép gửi tin nhắn mới.</span>
                 </div>
               ) : (
-                <form className="cgn-chat-composer" onSubmit={sendMessage}>
-                  <div className="cgn-chat-composer-input">
-                    <textarea
-                      ref={composerRef}
-                      rows={2}
-                      value={draft}
-                      maxLength={5000}
-                      disabled={sending || messageLoading}
-                      onChange={(event) => setDraft(event.target.value)}
-                      onKeyDown={handleComposerKey}
-                      placeholder="Nhập tin nhắn..."
-                      aria-label="Nội dung tin nhắn"
-                    />
+                <form className="cgn-chat-composer cgn-chat-composer-with-files" onSubmit={sendMessage}>
 
-                    <div className="cgn-chat-composer-hint">
-                      <span>Enter để gửi · Shift + Enter để xuống dòng</span>
-                      <span>{draft.length}/5000</span>
+                  {/* FILE INPUT */}
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept={CHAT_DOCUMENT_TYPES.join(",")}
+                    multiple
+                    hidden
+                    onChange={handleSelectFiles}
+                  />
+
+                  {/* IMAGE INPUT */}
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept={CHAT_IMAGE_TYPES.join(",")}
+                    multiple
+                    hidden
+                    onChange={handleSelectFiles}
+                  />
+
+                  {/* SELECTED FILES */}
+                  {selectedFiles.length > 0 && (
+                    <div className="cgn-chat-selected-files">
+                      <div className="cgn-chat-selected-files-header">
+                        <span>
+                          Tệp đính kèm ({selectedFiles.length}/{MAX_CHAT_FILES}) · {formatFileSize(selectedFiles.reduce((sum, item) => sum + item.file.size, 0))}
+                        </span>
+
+                        <button type="button" className="cgn-chat-clear-files" disabled={sending} onClick={clearSelectedFiles}>
+                          Xóa tất cả
+                        </button>
+                      </div>
+
+                      <div className="cgn-chat-selected-files-list">
+                        {selectedFiles.map((item) => (
+                          <SelectedFilePreview key={item.id} item={item} disabled={sending} onRemove={removeSelectedFile} />
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  <button
-                    type="submit"
-                    className="cgn-chat-send"
-                    title="Gửi tin nhắn"
-                    aria-label="Gửi tin nhắn"
-                    disabled={!draft.trim() || sending || messageLoading || olderLoading || !selected.canSendMessage}
-                  >
-                    {sending
-                      ? <RefreshCw size={21} className="cgn-chat-spin" />
-                      : <Send size={21} />}
-                  </button>
+                  {/* UPLOAD PROGRESS */}
+                  {sending && selectedFiles.length > 0 && (
+                    <div className="cgn-chat-upload-progress" role="status">
+                      <div className="cgn-chat-upload-progress-label">
+                        <span>{uploadProgress >= 100 ? "Đang xử lý file trên máy chủ..." : "Đang tải file lên..."}</span>
+                        <strong>{uploadProgress}%</strong>
+                      </div>
+
+                      <div className="cgn-chat-progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={uploadProgress}>
+                        <div className="cgn-chat-progress-bar" style={{ width: `${uploadProgress}%` }} />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* COMPOSER ROW */}
+                  <div className="cgn-chat-composer-row">
+
+                    {/* ATTACHMENT BUTTONS */}
+                    <div className="cgn-chat-composer-tools">
+                      <button
+                        type="button"
+                        className="cgn-chat-tool-button"
+                        title="Gửi tài liệu"
+                        aria-label="Gửi tài liệu"
+                        disabled={sending || messageLoading || !selected.canSendMessage || selectedFiles.length >= MAX_CHAT_FILES}
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Paperclip size={21} strokeWidth={1.9} />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="cgn-chat-tool-button"
+                        title="Gửi hình ảnh"
+                        aria-label="Gửi hình ảnh"
+                        disabled={sending || messageLoading || !selected.canSendMessage || selectedFiles.length >= MAX_CHAT_FILES}
+                        onClick={() => imageInputRef.current?.click()}
+                      >
+                        <ImagePlus size={22} strokeWidth={1.9} />
+                      </button>
+                    </div>
+
+                    {/* MESSAGE INPUT */}
+                    <div className="cgn-chat-composer-input">
+                      <textarea
+                        ref={composerRef}
+                        rows={2}
+                        value={draft}
+                        maxLength={5000}
+                        disabled={sending || messageLoading}
+                        onChange={handleDraftChange}
+                        onBlur={stopTyping}
+                        onKeyDown={handleComposerKey}
+                        placeholder="Nhập tin nhắn..."
+                        aria-label="Nội dung tin nhắn"
+                      />
+
+                      <div className="cgn-chat-composer-hint">
+                        <span>Enter để gửi · Shift + Enter để xuống dòng</span>
+                        <span>{draft.length}/5000</span>
+                      </div>
+                    </div>
+
+                    {/* SEND BUTTON */}
+                    <button
+                      type="submit"
+                      className="cgn-chat-send"
+                      title="Gửi tin nhắn"
+                      aria-label="Gửi tin nhắn"
+                      disabled={(!draft.trim() && !selectedFiles.length) || sending || messageLoading || olderLoading || !selected.canSendMessage}
+                    >
+                      {sending
+                        ? <RefreshCw size={21} className="cgn-chat-spin" />
+                        : <Send size={21} />}
+                    </button>
+                  </div>
                 </form>
               )}
             </>
@@ -1201,12 +2027,67 @@ export default function MessagesPage() {
         </section>
       </div>
 
+      {/* RECALL MESSAGE DIALOG */}
+      {recallTarget && (
+        <div className="cgn-chat-recall-overlay" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) closeRecallDialog();
+        }}>
+          <section className="cgn-chat-recall-dialog" role="alertdialog" aria-modal="true" aria-labelledby="cgn-recall-title">
+
+            <div className="cgn-chat-recall-header">
+              <div className="cgn-chat-recall-icon">
+                <AlertTriangle size={27} strokeWidth={1.8} />
+              </div>
+
+              <button type="button" className="cgn-chat-recall-close" disabled={recalling} onClick={closeRecallDialog} aria-label="Đóng">
+                <X size={20} />
+              </button>
+            </div>
+
+            <h2 id="cgn-recall-title">Thu hồi tin nhắn?</h2>
+
+            <p>Tin nhắn sẽ được thu hồi đối với cả bạn và người nhận. Bạn không thể hoàn tác hành động này.</p>
+
+            {/* MESSAGE PREVIEW */}
+            <div className="cgn-chat-recall-preview">
+              {recallTarget.content && (
+                <span>{recallTarget.content.length > 120 ? `${recallTarget.content.slice(0, 120)}...` : recallTarget.content}</span>
+              )}
+
+              {recallTarget.attachments?.length > 0 && (
+                <div className="cgn-chat-recall-files">
+                  <Paperclip size={16} />
+                  <span>{recallTarget.attachments.length} tệp đính kèm</span>
+                </div>
+              )}
+            </div>
+
+            {recallTarget.attachments?.length > 0 && (
+              <p className="cgn-chat-recall-warning">
+                Các tệp đính kèm cũng sẽ bị xóa khỏi hệ thống lưu trữ.
+              </p>
+            )}
+
+            <Alert>{recallError}</Alert>
+
+            <div className="cgn-chat-recall-footer">
+              <button type="button" className="cgn-chat-recall-cancel" onClick={closeRecallDialog} disabled={recalling}>
+                Hủy
+              </button>
+
+              <button type="button" className="cgn-chat-recall-confirm" onClick={confirmRecallMessage} disabled={recalling}>
+                {recalling ? <RefreshCw size={17} className="cgn-chat-spin" /> : <Undo2 size={17} />}
+                {recalling ? "Đang thu hồi..." : "Thu hồi"}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {/* NEW CONVERSATION DIALOG */}
       {contactOpen && (
         <div className="cgn-chat-overlay" onMouseDown={(event) => {
-          if (event.target === event.currentTarget && !creating) {
-            setContactOpen(false);
-          }
+          if (event.target === event.currentTarget && !creating) setContactOpen(false);
         }}>
           <section className="cgn-chat-dialog" role="dialog" aria-modal="true" aria-labelledby="chat-dialog-title">
             <header className="cgn-chat-dialog-header">
@@ -1228,14 +2109,7 @@ export default function MessagesPage() {
             }}>
               <Search size={17} />
 
-              <input
-                autoFocus
-                placeholder="Tìm theo tên hoặc khóa học..."
-                value={contactSearch}
-                maxLength={120}
-                onChange={(event) => setContactSearch(event.target.value)}
-                aria-label="Tìm người liên hệ"
-              />
+              <input autoFocus placeholder="Tìm theo tên hoặc khóa học..." value={contactSearch} maxLength={120} onChange={(event) => setContactSearch(event.target.value)} aria-label="Tìm người liên hệ" />
 
               {contactSearch && (
                 <button type="button" aria-label="Xóa từ khóa" onClick={() => {
@@ -1263,13 +2137,7 @@ export default function MessagesPage() {
 
                   <strong>Không có người liên hệ phù hợp</strong>
 
-                  <span>
-                    {contactKeyword
-                      ? "Hãy thử từ khóa khác."
-                      : isInstructor
-                        ? "Chưa có học viên đăng ký khóa học của bạn."
-                        : "Bạn cần đăng ký khóa học để nhắn tin với giảng viên."}
-                  </span>
+                  <span>{contactKeyword ? "Hãy thử từ khóa khác." : isInstructor ? "Chưa có học viên đăng ký khóa học của bạn." : "Bạn cần đăng ký khóa học để nhắn tin với giảng viên."}</span>
                 </div>
               ) : (
                 contacts.map((contact) => (
@@ -1281,9 +2149,7 @@ export default function MessagesPage() {
                       <span>{contact.courses?.map((course) => course.title).join(" · ") || "Khóa học"}</span>
                     </div>
 
-                    {creating
-                      ? <RefreshCw size={18} className="cgn-chat-spin" />
-                      : <MessageCircle size={19} />}
+                    {creating ? <RefreshCw size={18} className="cgn-chat-spin" /> : <MessageCircle size={19} />}
                   </button>
                 ))
               )}
