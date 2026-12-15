@@ -11,17 +11,27 @@ import categoryRoutes from "./routes/category.routes.js";
 import uploadRoutes from "./routes/upload.routes.js";
 import tagRoutes from "./routes/tag.routes.js";
 import instructorRoutes from "./routes/instructor.routes.js";
+import studentRoutes from "./routes/student.routes.js";
 import discoveryRoutes from "./routes/discovery.routes.js";
 import enrollmentRoutes from "./routes/enrollment.routes.js";
 import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
 import { startCourseModerationWorker } from "./services/course-moderation.service.js";
+import learningProgressRoutes from "./routes/learning-progress.routes.js";
+import dashboardRoutes from "./routes/dashboard.routes.js";
+import chatRoutes from "./routes/chat.routes.js";
+import { createServer } from "node:http";
+import { initChatSocket } from "./sockets/chat.socket.js";
 
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+
+const httpServer = createServer(app);
+
+initChatSocket(httpServer);
 
 // ============================================================
 // MIDDLEWARES
@@ -61,8 +71,9 @@ app.use("/api/tags", tagRoutes);
 // Upload tài nguyên.
 app.use("/api/uploads", uploadRoutes);
 
-// Quản lý giảng viên.
+// Quản lý giảng viên - HV
 app.use("/api/instructors", instructorRoutes);
+app.use("/api/students", studentRoutes);
 
 // Khám phá khóa học công khai.
 app.use("/api/discovery", discoveryRoutes);
@@ -77,6 +88,12 @@ app.use("/api", cartWishlistRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payments", paymentRoutes);
 
+app.use("/api/learning-progress", learningProgressRoutes);
+
+app.use("/api/dashboard", dashboardRoutes);
+
+// Nhắn tin giữa giảng viên và học viên.
+app.use("/api/chat", chatRoutes);
 // ============================================================
 // 404
 // ============================================================
@@ -95,17 +112,12 @@ const startServer = async () => {
     await connectDB();
     await startCourseModerationWorker();
 
-    app.listen(PORT, () => {
-      console.log(
-        `Server is running at http://localhost:${PORT}`
-      );
+    httpServer.listen(PORT, () => {
+      console.log(`Server is running at http://localhost:${PORT}`);
+      console.log("Socket.IO Chat Server is ready.");
     });
   } catch (error) {
-    console.error(
-      "Không thể khởi động Backend:",
-      error
-    );
-
+    console.error("Không thể khởi động Backend:", error);
     process.exit(1);
   }
 };

@@ -804,3 +804,16 @@
 .lesson-review-content { white-space: pre-wrap; }
 .lesson-review label { display: grid; gap: 5px; }
 .lesson-review textarea { width: 100%; min-height: 65px; }
+
+.cgn-detail-actions .favorite-heart-wrap {
+  min-height: 43px;
+}
+.cgn-detail-actions .favorite-heart {
+  min-height: 43px;
+  border-radius: 10px;
+}
+.cgn-detail-actions .favorite-heart.is-liked {
+  color: #e53950;
+  border-color: #f2bfc8;
+  background: #fff0f2;
+}

@@ -50,6 +50,7 @@ import {
 import Alert from "../components/Alert";
 import Curriculum from "../components/Curriculum";
 import "./CourseDetailPage.css";
+import FavoriteHeart from "../components/FavoriteHeart";
 
 // ===================================================
 // HELPERS
@@ -615,21 +616,7 @@ export default function CourseDetailPage() {
             Thêm vào giỏ hàng
           </button>
         )}
-
-        <button
-          type="button"
-          className="cgn-detail-btn secondary"
-          disabled={busy}
-          onClick={() =>
-            handleShoppingAction(
-              () => wishlistApi.add(id),
-              "Đã thêm khóa học vào yêu thích."
-            )
-          }
-        >
-          <Heart size={17} />
-          Yêu thích
-        </button>
+        <FavoriteHeart courseId={id} showLabel />
       </div>
     );
   };

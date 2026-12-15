@@ -457,3 +457,63 @@ export const lessonCommentApi = {
       )
     ),
 };
+
+export const learningProgressApi = {
+  mine: () => body(api.get("/learning-progress/mine")),
+  get: (courseId) => body(api.get(`/learning-progress/${courseId}`)),
+  update: (courseId, lessonId, payload) =>
+    body(api.patch(`/learning-progress/${courseId}/lessons/${lessonId}`, payload)),
+};
+
+// ============================================================
+// INSTRUCTOR - STUDENT MANAGEMENT
+// ============================================================
+
+export const instructorStudentsApi = {
+  overview: () =>
+    body(api.get("/courses/mine/overview")),
+
+  list: (courseId, params = {}) =>
+    body(
+      api.get(`/courses/mine/${courseId}/students`, {
+        params,
+      })
+    ),
+};
+// ============================================================
+// STUDENT MANAGEMENT - ADMIN
+// ============================================================
+
+export const studentApi = {
+  list: (params) => body(api.get("/students", { params })),
+
+  stats: () => body(api.get("/students/stats")),
+
+  get: (id) => body(api.get(`/students/${id}`)),
+
+  courses: (id, params) => body(api.get(`/students/${id}/courses`, { params })),
+
+  update: (id, payload) => body(api.put(`/students/${id}`, payload)),
+
+  setAccountStatus: (id, status) => body(api.patch(`/students/${id}/account-status`, { status })),
+};
+
+// ============================================================
+// ADMIN DASHBOARD
+// ============================================================
+
+export const dashboardApi = {
+  admin: (params) => body(api.get("/dashboard/admin", { params })),
+};
+
+// CHAT - INSTRUCTOR & STUDENT
+export const chatApi = {
+  contacts: (params) => body(api.get("/chat/contacts", { params })),
+  conversations: (params) => body(api.get("/chat/conversations", { params })),
+  createConversation: (targetUserId) => body(api.post("/chat/conversations", { targetUserId })),
+  getConversation: (id) => body(api.get(`/chat/conversations/${id}`)),
+  messages: (id, params) => body(api.get(`/chat/conversations/${id}/messages`, { params })),
+  sendMessage: (id, content) => body(api.post(`/chat/conversations/${id}/messages`, { content })),
+  markAsRead: (id, throughMessageId) => body(api.patch(`/chat/conversations/${id}/read`, { throughMessageId })),
+  unreadCount: () => body(api.get("/chat/unread-count")),
+};

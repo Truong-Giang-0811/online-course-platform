@@ -1,16 +1,5 @@
-
 import mongoose from "mongoose";
-import {
-  Course,
-  User,
-  InstructorProfile,
-  Category,
-  Tag,
-  Section,
-  Lesson,
-  Enrollment,
-  CartWishlist,
-} from "../models/index.js";
+import { Course, User, InstructorProfile, Category, Tag, Section, Lesson, Enrollment, CartWishlist } from "../models/index.js";
 
 const createError = (message, statusCode = 400) => {
   const error = new Error(message);
@@ -79,7 +68,9 @@ const validateCategory = async (categoryId) => {
 };
 
 // Kiểm tra danh sách Tag.
-const validateTags = async (tagIds = []) => {
+// Cho phép giữ Tag cũ đã được gắn với khóa học.
+// Không cho phép thêm Tag mới đã ngừng hoạt động.
+const validateTags = async (tagIds = [], existingTagIds = []) => {
   if (!Array.isArray(tagIds)) {
     throw createError("Tags phải là một mảng.");
   }
@@ -92,23 +83,26 @@ const validateTags = async (tagIds = []) => {
 
   if (uniqueIds.length === 0) return [];
 
+  const existingIds = new Set(existingTagIds.map(String));
+  const retainedIds = uniqueIds.filter((id) => existingIds.has(id));
+
   const tags = await Tag.find({
     _id: { $in: uniqueIds },
-    // Không cho gắn Tag đã ngừng hoạt động; vẫn chấp nhận document cũ chưa có isActive.
-    isActive: { $ne: false },
+    $or: [
+      { isActive: { $ne: false } },
+      { _id: { $in: retainedIds } },
+    ],
   }).select("_id");
 
   if (tags.length !== uniqueIds.length) {
-    throw createError("Một hoặc nhiều Tag không tồn tại.");
+    throw createError("Một hoặc nhiều Tag không tồn tại hoặc đã ngừng hoạt động và chưa được gắn với khóa học.");
   }
 
   return tags.map((tag) => tag._id);
 };
 
-
-// Kiểm tra giảng viên có tài khoản hoạt động và hồ sơ hợp lệ.
-// Không cần Admin xét duyệt.
-
+// Kiểm tra tài khoản và hồ sơ giảng viên.
+// Giảng viên không cần Admin xét duyệt.
 const validateInstructor = async (instructorId) => {
   if (!isValidId(instructorId)) {
     throw createError("Instructor ID không hợp lệ.");
@@ -121,10 +115,7 @@ const validateInstructor = async (instructorId) => {
   }).select("_id");
 
   if (!instructor) {
-    throw createError(
-      "Giảng viên không tồn tại hoặc tài khoản đã bị khóa.",
-      404
-    );
+    throw createError("Giảng viên không tồn tại hoặc tài khoản đã bị khóa.", 404);
   }
 
   const profile = await InstructorProfile.exists({
@@ -132,10 +123,7 @@ const validateInstructor = async (instructorId) => {
   });
 
   if (!profile) {
-    throw createError(
-      "Không tìm thấy hồ sơ giảng viên.",
-      404
-    );
+    throw createError("Không tìm thấy hồ sơ giảng viên.", 404);
   }
 
   return instructor._id;
@@ -154,12 +142,8 @@ const validatePrice = (price) => {
 
 // 1. CREATE COURSE
 export const createCourse = async (data, user) => {
-
   if (user.role !== "instructor") {
-    throw createError(
-      "Chỉ giảng viên mới được tạo khóa học.",
-      403
-    );
+    throw createError("Chỉ giảng viên mới được tạo khóa học.", 403);
   }
 
   const instructorId = await validateInstructor(user.id);
@@ -185,7 +169,6 @@ export const createCourse = async (data, user) => {
     category: categoryId,
     tags: tagIds,
     price,
-    // status mặc định là draft theo Course Model.
   });
 
   return course;
@@ -194,10 +177,7 @@ export const createCourse = async (data, user) => {
 // 2. GET COURSES
 export const getCourses = async (query, user) => {
   const page = Math.max(1, parseInt(query.page, 10) || 1);
-  const limit = Math.min(
-    50,
-    Math.max(1, parseInt(query.limit, 10) || 10)
-  );
+  const limit = Math.min(50, Math.max(1, parseInt(query.limit, 10) || 10));
 
   const filter = {};
 
@@ -207,8 +187,8 @@ export const getCourses = async (query, user) => {
       filter.status = query.status;
     }
   }
+
   // Chỉ Admin được lọc khóa học theo giảng viên.
-  // Instructor luôn chỉ xem khóa học của chính mình.
   if (query.instructor && user.role === "admin") {
     if (!isValidId(query.instructor)) {
       throw createError("Instructor ID không hợp lệ.");
@@ -231,11 +211,8 @@ export const getCourses = async (query, user) => {
     filter.status = "published";
   }
 
-  // Lọc theo trạng thái hợp lệ.
-  if (
-    query.status &&
-    !["draft", "pending", "published", "rejected"].includes(query.status)
-  ) {
+  // Kiểm tra trạng thái.
+  if (query.status && !["draft", "pending", "published", "rejected"].includes(query.status)) {
     throw createError("Trạng thái khóa học không hợp lệ.");
   }
 
@@ -259,9 +236,7 @@ export const getCourses = async (query, user) => {
 
   // Tìm kiếm theo tiêu đề và mô tả.
   if (query.keyword?.trim()) {
-    const escapedKeyword = query.keyword
-      .trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapedKeyword = query.keyword.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
     filter.$or = [
       { title: { $regex: escapedKeyword, $options: "i" } },
@@ -314,18 +289,22 @@ export const getCourseById = async (courseId, user) => {
     user.role === "instructor" &&
     course.instructor._id.toString() === user.id;
 
-  // Student xem được khóa học công khai hoặc khóa học đã đăng ký active.
-  // Điều này giữ quyền học cho học viên nếu giảng viên gỡ xuất bản sau khi bán.
+  // Học viên vẫn được học khóa học đã đăng ký,
+  // kể cả khi giảng viên gỡ xuất bản.
   if (user.role === "student" && course.status !== "published") {
     const activeEnrollment = await Enrollment.exists({
       student: user.id,
       course: course._id,
       status: "active",
     });
-    if (!activeEnrollment) throw createError("Không tìm thấy khóa học.", 404);
+
+    if (!activeEnrollment) {
+      throw createError("Không tìm thấy khóa học.", 404);
+    }
   }
 
-  // Instructor được xem khóa học của mình; Admin được xem mọi khóa học.
+  // Instructor được xem khóa học của mình.
+  // Admin được xem mọi khóa học.
   if (!isAdmin && !isOwner && user.role !== "student" && course.status !== "published") {
     throw createError("Không tìm thấy khóa học.", 404);
   }
@@ -334,7 +313,6 @@ export const getCourseById = async (courseId, user) => {
 };
 
 // 4. GET MY COURSES
-// Danh sách khóa học do giảng viên hiện tại sở hữu, gồm cả draft và published.
 export const getMyCourses = async (query, user) => {
   if (user.role !== "instructor") {
     throw createError("Chức năng này chỉ dành cho giảng viên.", 403);
@@ -352,43 +330,80 @@ export const publishCourse = async (course, user) => {
   if (user.role !== "admin" && course.instructor.toString() !== user.id) {
     throw createError("Bạn không có quyền xuất bản khóa học này.", 403);
   }
+
   if (course.status === "pending") return course;
 
-  // Xác thực lại tài khoản và hồ sơ giảng viên tại thời điểm xuất bản.
+  // Kiểm tra lại tài khoản và hồ sơ giảng viên.
   await validateInstructor(course.instructor);
 
   if (!course.title?.trim() || !course.description?.trim()) {
     throw createError("Khóa học cần có tiêu đề và mô tả.");
   }
+
   if (!course.category) {
     throw createError("Vui lòng chọn danh mục cho khóa học.");
   }
+
   await validateCategory(course.category);
   validatePrice(course.price);
 
-  const sections = await Section.find({ course: course._id }).select("_id").lean();
+  const sections = await Section.find({ course: course._id })
+    .select("_id")
+    .lean();
+
   if (sections.length === 0) {
     throw createError("Cần tạo ít nhất một chương trước khi xuất bản.");
   }
 
-  const lessonCount = await Lesson.countDocuments({ course: course._id });
+  const lessonCount = await Lesson.countDocuments({
+    course: course._id,
+  });
+
   if (lessonCount === 0) {
     throw createError("Cần tạo ít nhất một bài học trước khi xuất bản.");
   }
 
+  // Đưa bài học bị từ chối về trạng thái chờ kiểm duyệt.
   if (course.status === "rejected") {
     await Lesson.updateMany(
-      { course: course._id, moderationStatus: "rejected" },
-      { $set: { moderationStatus: "pending", moderationSource: "", moderationReason: "", moderationStartedAt: null, moderationCheckAfter: null } },
+      {
+        course: course._id,
+        moderationStatus: "rejected",
+      },
+      {
+        $set: {
+          moderationStatus: "pending",
+          moderationSource: "",
+          moderationReason: "",
+          moderationStartedAt: null,
+          moderationCheckAfter: null,
+        },
+      }
     );
   }
 
   const submitted = await Course.findOneAndUpdate(
-    { _id: course._id, status: course.status },
-    { $set: { status: "pending", moderationStatus: "pending", rejectionReason: "", publishedAt: null } },
-    { returnDocument: "after" },
+    {
+      _id: course._id,
+      status: course.status,
+    },
+    {
+      $set: {
+        status: "pending",
+        moderationStatus: "pending",
+        rejectionReason: "",
+        publishedAt: null,
+      },
+    },
+    {
+      returnDocument: "after",
+    }
   );
-  if (!submitted) throw createError("Trạng thái khóa học đã thay đổi. Hãy tải lại trang.", 409);
+
+  if (!submitted) {
+    throw createError("Trạng thái khóa học đã thay đổi. Hãy tải lại trang.", 409);
+  }
+
   return submitted;
 };
 
@@ -403,26 +418,35 @@ export const unpublishCourse = async (course, user) => {
   }
 
   const withdrawn = await Course.findOneAndUpdate(
-    { _id: course._id, status: course.status },
-    { $set: { status: "draft", moderationStatus: "pending", publishedAt: null } },
-    { returnDocument: "after" },
+    {
+      _id: course._id,
+      status: course.status,
+    },
+    {
+      $set: {
+        status: "draft",
+        moderationStatus: "pending",
+        publishedAt: null,
+      },
+    },
+    {
+      returnDocument: "after",
+    }
   );
-  if (!withdrawn) throw createError("Trạng thái khóa học đã thay đổi. Hãy tải lại trang.", 409);
+
+  if (!withdrawn) {
+    throw createError("Trạng thái khóa học đã thay đổi. Hãy tải lại trang.", 409);
+  }
+
   return withdrawn;
 };
 
 // 7. UPDATE COURSE
-// course được lấy từ req.course bởi requireCourseOwner.
 export const updateCourse = async (course, data, user) => {
-  if (
-    user.role !== "instructor" ||
-    String(course.instructor) !== String(user.id)
-  ) {
-    throw createError(
-      "Chỉ giảng viên sở hữu mới được chỉnh sửa khóa học.",
-      403
-    );
+  if (user.role !== "instructor" || String(course.instructor) !== String(user.id)) {
+    throw createError("Chỉ giảng viên sở hữu mới được chỉnh sửa khóa học.", 403);
   }
+
   if (!["draft", "rejected"].includes(course.status)) {
     throw createError("Hãy đưa khóa học về bản nháp trước khi chỉnh sửa.", 409);
   }
@@ -445,30 +469,26 @@ export const updateCourse = async (course, data, user) => {
     }
   }
 
+  // Kiểm tra tiêu đề và cập nhật slug.
   if (updates.title !== undefined) {
     if (typeof updates.title !== "string" || !updates.title.trim()) {
       throw createError("Tiêu đề không được để trống.");
     }
 
     updates.title = updates.title.trim();
-
-    updates.slug = await generateUniqueSlug(
-      updates.title,
-      course._id
-    );
+    updates.slug = await generateUniqueSlug(updates.title, course._id);
   }
 
+  // Kiểm tra mô tả.
   if (updates.description !== undefined) {
-    if (
-      typeof updates.description !== "string" ||
-      !updates.description.trim()
-    ) {
+    if (typeof updates.description !== "string" || !updates.description.trim()) {
       throw createError("Mô tả không được để trống.");
     }
 
     updates.description = updates.description.trim();
   }
 
+  // Kiểm tra ảnh bìa.
   if (updates.coverImageUrl !== undefined) {
     if (typeof updates.coverImageUrl !== "string") {
       throw createError("coverImageUrl phải là chuỗi.");
@@ -477,14 +497,18 @@ export const updateCourse = async (course, data, user) => {
     updates.coverImageUrl = updates.coverImageUrl.trim();
   }
 
+  // Kiểm tra danh mục.
   if (updates.category !== undefined) {
     updates.category = await validateCategory(updates.category);
   }
 
+  // Cho phép giữ Tag cũ đã ngừng hoạt động.
+  // Không cho phép thêm Tag ngừng hoạt động chưa từng gắn.
   if (updates.tags !== undefined) {
-    updates.tags = await validateTags(updates.tags);
+    updates.tags = await validateTags(updates.tags, course.tags || []);
   }
 
+  // Kiểm tra giá.
   if (updates.price !== undefined) {
     updates.price = validatePrice(updates.price);
   }
@@ -497,7 +521,6 @@ export const updateCourse = async (course, data, user) => {
 };
 
 // 8. DELETE COURSE
-// course được lấy từ req.course bởi requireCourseOwner.
 export const deleteCourse = async (course, user) => {
   const isAdmin = user.role === "admin";
 
@@ -512,13 +535,10 @@ export const deleteCourse = async (course, user) => {
   });
 
   if (hasEnrollment) {
-    throw createError(
-      "Không thể xóa khóa học đã có học viên đăng ký.",
-      409
-    );
+    throw createError("Không thể xóa khóa học đã có học viên đăng ký.", 409);
   }
 
-  // Xóa dữ liệu bài học và chương thuộc khóa học.
+  // Xóa dữ liệu bài học và chương.
   await Lesson.deleteMany({ course: course._id });
   await Section.deleteMany({ course: course._id });
 
