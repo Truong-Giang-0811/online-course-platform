@@ -5,9 +5,9 @@ import logging
 
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Lock
 
-import whisper
-
+from faster_whisper import WhisperModel
 from fastapi import HTTPException
 
 from app.core.config import settings
@@ -23,6 +23,8 @@ class TranscriptionService:
         self.jobs = VideoJobRepository(
             settings.database_path
         )
+        self._model: WhisperModel | None = None
+        self._model_lock = Lock()
 
     async def transcribe(self, job_id: str):
 
@@ -63,7 +65,7 @@ class TranscriptionService:
         # ==========================================
 
         try:
-            result = await asyncio.wait_for(
+            transcript_text, segments, transcript_language = await asyncio.wait_for(
                 asyncio.to_thread(
                     self._run_whisper,
                     str(audio_file),
@@ -94,32 +96,7 @@ class TranscriptionService:
             ) from exc
 
         # ==========================================
-        # 4. Extract transcript and segments
-        # ==========================================
-
-        transcript_text = result.get(
-            "text",
-            "",
-        ).strip()
-
-        segments = []
-
-        for segment in result.get("segments", []):
-            segments.append(
-                {
-                    "start": float(segment["start"]),
-                    "end": float(segment["end"]),
-                    "text": segment["text"].strip(),
-                }
-            )
-
-        transcript_language = result.get(
-            "language",
-            settings.whisper_language,
-        )
-
-        # ==========================================
-        # 5. Save transcript JSON
+        # 4. Save transcript JSON
         # ==========================================
 
         settings.transcripts_dir.mkdir(
@@ -169,7 +146,7 @@ class TranscriptionService:
             ) from exc
 
         # ==========================================
-        # 6. Update SQLite
+        # 5. Update SQLite
         # ==========================================
 
         transcribed_at = datetime.now(
@@ -187,7 +164,7 @@ class TranscriptionService:
         )
 
         # ==========================================
-        # 7. Return result
+        # 6. Return result
         # ==========================================
 
         return {
@@ -202,19 +179,33 @@ class TranscriptionService:
         }
 
     def _run_whisper(self, audio_path: str):
+        with self._model_lock:
+            if self._model is None:
+                self._model = WhisperModel(
+                    settings.whisper_model,
+                    device=settings.whisper_device,
+                    compute_type=settings.whisper_compute_type,
+                )
+            model = self._model
 
-        model = whisper.load_model(
-            settings.whisper_model,
-            device=settings.whisper_device,
-        )
-
-        result = model.transcribe(
+        segments, info = model.transcribe(
             audio_path,
             language=settings.whisper_language,
-            fp16=settings.whisper_device != "cpu",
+            beam_size=1,
         )
 
-        return result
+        # Consume the lazy transcription in the worker thread so the timeout covers inference.
+        text_parts = []
+        transcript_segments = []
+        for segment in segments:
+            text_parts.append(segment.text)
+            transcript_segments.append({
+                "start": segment.start,
+                "end": segment.end,
+                "text": segment.text.strip(),
+            })
+
+        return "".join(text_parts).strip(), transcript_segments, info.language
 
 
 transcription_service = TranscriptionService()

@@ -7,9 +7,11 @@ from fastapi import (
     Depends,
     Header,
     HTTPException,
+    Response,
     status,
     BackgroundTasks,
 )
+from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.schemas.embeddings import (
@@ -19,6 +21,7 @@ from app.schemas.embeddings import (
     KnowledgeSearchResult,
 )
 from app.schemas.knowledge import KnowledgeResult
+from app.schemas.learning_chat import LearningChatAnswer, LearningChatPreparing, LearningChatRequest
 from app.schemas.moderation import ModerationResult
 
 from app.schemas.video import (
@@ -53,7 +56,7 @@ from app.services.frame_extraction_service import (
     frame_extraction_service,
 )
 from app.services.ocr_service import ocr_service
-from app.services import embedding_service, extraction_pipeline, moderation_results
+from app.services import embedding_service, extraction_pipeline, learning_chat_service, moderation_results
 
 
 router = APIRouter(
@@ -137,6 +140,22 @@ async def index_video_knowledge(job_id: str) -> KnowledgeIndexResult:
 )
 async def search_video_knowledge(job_id: str, request: KnowledgeSearchRequest) -> KnowledgeSearchResult:
     return await extraction_pipeline.search_knowledge(job_id, request)
+
+
+@router.post(
+    "/jobs/{job_id}/chat",
+    response_model=LearningChatAnswer,
+    responses={202: {"model": LearningChatPreparing}},
+    summary="Hỏi đáp theo nội dung video bài học",
+    dependencies=[Depends(require_service_key)],
+)
+async def chat_about_video(
+    job_id: str, request: LearningChatRequest, background_tasks: BackgroundTasks,
+) -> LearningChatAnswer | Response:
+    result = await learning_chat_service.answer_question(job_id, request, background_tasks)
+    if isinstance(result, LearningChatPreparing):
+        return JSONResponse(result.model_dump(mode="json"), status_code=202)
+    return result
 
 
 @router.post(

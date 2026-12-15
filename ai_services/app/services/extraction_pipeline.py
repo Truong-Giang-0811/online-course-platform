@@ -146,11 +146,17 @@ async def search_knowledge(job_id: str, request: KnowledgeSearchRequest) -> Know
         if not await asyncio.to_thread(vector_store.is_indexed, knowledge, revision):
             raise HTTPException(status_code=409, detail="Cần lập chỉ mục các knowledge chunks hiện tại trước khi tìm kiếm.")
 
-        vector = await embedding_service.embed_query(request.query)
-        matches = await asyncio.to_thread(
-            vector_store.search, job_id, revision, vector, min(request.top_k, len(knowledge.chunks)),
-        )
-    return KnowledgeSearchResult(job_id=job_id, matches=matches)
+        return await search_index(knowledge, revision, request)
+
+
+async def search_index(
+    knowledge: KnowledgeResult, revision: str, request: KnowledgeSearchRequest,
+) -> KnowledgeSearchResult:
+    vector = await embedding_service.embed_query(request.query)
+    matches = await asyncio.to_thread(
+        vector_store.search, knowledge.job_id, revision, vector, min(request.top_k, len(knowledge.chunks)),
+    )
+    return KnowledgeSearchResult(job_id=knowledge.job_id, matches=matches)
 
 
 def _knowledge_path(extraction_path: Path) -> Path:

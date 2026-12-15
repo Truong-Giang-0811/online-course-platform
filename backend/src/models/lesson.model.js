@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { resourceContentReviewSchema } from "./resource-upload.model.js";
 
 const { Schema } = mongoose;
 
@@ -42,6 +43,7 @@ const resourceSchema = new Schema(
       min: 0,
       default: 0,
     },
+    contentReview: resourceContentReviewSchema,
   },
   { timestamps: true }
 );

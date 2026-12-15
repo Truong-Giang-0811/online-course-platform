@@ -19,6 +19,23 @@ const statusLabels = {
   needs_review: "Chờ quản trị viên duyệt",
   rejected: "Chưa đạt",
 };
+const resourceReviewLabels = {
+  pass: "Nội dung đạt kiểm duyệt AI",
+  flagged: "AI gắn cờ nội dung",
+  needs_review: "Cần duyệt nội dung thủ công",
+};
+
+export function ResourceContentReview({ review }) {
+  const label = resourceReviewLabels[review?.status];
+  if (!label) return null;
+
+  return (
+    <p className="muted small">
+      <strong>Đã quét mã độc · {label}</strong>
+      {review.status === "needs_review" && review.reason && <span> · {review.reason}</span>}
+    </p>
+  );
+}
 
 export default function LessonModeration({ courseId, sectionId, lesson, reviewing, canReview, onChanged }) {
   const { _id: lessonId, moderationStatus = "pending", moderationReason, moderationSource } = lesson;
@@ -138,7 +155,10 @@ export default function LessonModeration({ courseId, sectionId, lesson, reviewin
           {lesson.content && <p className="lesson-review-content">{lesson.content}</p>}
           {lesson.resources?.length > 0 && (
             <ul>{lesson.resources.map((resource) => (
-              <li key={resource._id || resource.url}><a href={resource.url} target="_blank" rel="noreferrer">{resource.name}</a></li>
+              <li key={resource._id || resource.url}>
+                <a href={resource.url} target="_blank" rel="noreferrer">{resource.name}</a>
+                <ResourceContentReview review={resource.contentReview} />
+              </li>
             ))}</ul>
           )}
           <label>

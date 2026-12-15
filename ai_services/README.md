@@ -111,10 +111,21 @@ Có thể đổi model qua `MODERATION_MODEL` trong `.env`.
 
 ### Phase 8 -- Learning Assistant Agent
 
--   Xây dựng trợ lý học tập theo mô hình RAG.
--   Truy xuất tri thức liên quan trước khi tạo câu trả lời.
--   Trả lời dựa trên nội dung bài giảng và cung cấp nguồn/timestamp tham
-    chiếu.
+Trợ lý trên trang xem bài học dành cho học viên có đăng ký còn hiệu lực ở khóa học trả phí (`price > 0`).
+Backend kiểm tra quyền xem bài và ánh xạ video Cloudinary đã trích xuất đến job xử lý.
+AI Service truy xuất các đoạn cùng job và phiên bản dữ liệu
+trong ChromaDB, rồi dùng Gemini để trả lời. Trợ lý đối chiếu trích dẫn với lời giảng, OCR hoặc mô tả
+khung hình và dùng mốc thời gian của nguồn để tua video.
+
+Khi chưa có chỉ mục, câu hỏi đầu tiên khởi động bước lập chỉ mục nền. Lịch sử hiển thị được giữ
+trên trang trong lúc xem bài. Trợ lý dùng tối đa hai câu hỏi trước đó để hiểu câu hỏi nối tiếp.
+
+API nội bộ `POST /api/v1/videos/jobs/{job_id}/chat` nhận `question` và tùy chọn `previous_questions`,
+dùng header `X-AI-Service-Key`. `202` với `status: "preparing"` cho biết có thể gửi lại cùng câu hỏi
+sau khi lập chỉ mục. `200` trả `answer`, `citations` và trạng thái `answered` hoặc `insufficient_context`.
+
+Dùng `GEMINI_API_KEY` như luồng kiểm duyệt. Có thể đặt `LEARNING_CHAT_MODEL`,
+`LEARNING_CHAT_TIMEOUT_SECONDS` và `LEARNING_CHAT_MAX_COSINE_DISTANCE` trong `.env`.
 
 ### Phase 9 -- Backend & Frontend Integration
 
@@ -135,7 +146,7 @@ Có thể đổi model qua `MODERATION_MODEL` trong `.env`.
 -   Python, FastAPI
 -   SQLite
 -   FFmpeg, FFprobe
--   OpenAI Whisper (`openai-whisper`)
+-   Faster Whisper (`faster-whisper`)
 -   Tesseract OCR, OpenRouter và Gemini 3.1 Flash-Lite (Vision)
 -   ChromaDB 
 -   LangGraph và Gemini 
@@ -198,13 +209,15 @@ chúng.
 
 ### Chép lời tiếng Việt bằng Whisper
 
-AI Service mặc định dùng model đa ngôn ngữ `small` để chép lời tiếng Việt
-trên CPU. Whisper tải model ở lần chạy đầu tiên nếu bộ nhớ đệm chưa có.
+AI Service dùng Faster Whisper với model đa ngôn ngữ `small` và kiểu tính toán
+`int8` trên CPU. Ở lượt chép lời đầu tiên, dịch vụ tải model nếu bộ nhớ đệm chưa có
+và nạp model vào bộ nhớ. Các lượt sau dùng lại model trong cùng tiến trình.
 Có thể chỉnh các giá trị sau trong `ai_services/.env` rồi khởi động lại dịch vụ.
 
 ```env
 WHISPER_MODEL=small
 WHISPER_DEVICE=cpu
+WHISPER_COMPUTE_TYPE=int8
 WHISPER_LANGUAGE=vi
 ```
 

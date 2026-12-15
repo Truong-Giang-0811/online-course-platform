@@ -1,7 +1,11 @@
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { unlink } from "node:fs/promises";
 import { uploadBuffer, uploadVideoFile } from "../libs/cloudinary.js";
 import { getResourceType } from "../middlewares/upload.middleware.js";
+import ResourceUpload from "../models/resource-upload.model.js";
+import { reviewResourceContent } from "../services/ai-service.service.js";
+import { scanResourceForMalware } from "../services/resource-malware.service.js";
 
 const handleError = (res, error) => {
   console.error("Upload Controller Error:", error);
@@ -46,25 +50,36 @@ export const uploadImage = async (req, res) => {
 // Trả về đúng dạng một phần tử resources[] mà lesson.service.js chấp nhận.
 export const uploadResource = async (req, res) => {
   try {
+    const { buffer } = req.file;
+    if (!buffer.length) {
+      return res.status(400).json({ success: false, message: "Tài liệu tải lên đang trống." });
+    }
     const originalName = decodeFileName(req.file.originalname);
+    const type = getResourceType(originalName);
     const extension = path.extname(originalName).toLowerCase();
     const baseName = path.basename(originalName, extension).replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 80);
 
+    await scanResourceForMalware(buffer);
+    const contentReview = await reviewResourceContent(buffer, type);
+
     // resource_type "raw" giữ nguyên file (PDF, DOCX, ZIP...) và URL tải về có đuôi file gốc.
-    const result = await uploadBuffer(req.file.buffer, {
+    const result = await uploadBuffer(buffer, {
       folder: "online-course/resources",
       resource_type: "raw",
-      public_id: `${baseName || "file"}-${Date.now()}${extension}`,
+      public_id: `${baseName || "file"}-${randomUUID()}${extension}`,
+      overwrite: false,
     });
+    await ResourceUpload.create({ url: result.secure_url, contentReview });
 
     return res.status(201).json({
       success: true,
       message: "Upload tài liệu thành công.",
       data: {
         name: originalName.slice(0, 255),
-        type: getResourceType(originalName),
+        type,
         url: result.secure_url,
         sizeBytes: result.bytes,
+        contentReview,
       },
     });
   } catch (error) {

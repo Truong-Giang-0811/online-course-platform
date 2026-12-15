@@ -1,6 +1,7 @@
 import * as lessonService from "../services/lesson.service.js";
 import { reviewLessonModeration } from "../services/course-moderation.service.js";
 import {
+  askLessonVideo,
   ensureLessonVideoJob,
   getLessonVideoModeration,
   ingestLessonVideo as requestVideoIngestion,
@@ -27,6 +28,22 @@ export const getLessonById = async (req, res) => {
     const data = await lessonService.getLessonById(req.course, req.params.sectionId, req.params.lessonId, req.user);
     return res.status(200).json({ success: true, message: "Lấy chi tiết bài học thành công.", data });
   } catch (error) { return handleError(res, error); }
+};
+
+export const chatAboutLesson = async (req, res) => {
+  if (!(req.course.price > 0)) {
+    return res.status(403).json({ success: false, message: "Trợ lý học tập chỉ có trong khóa học trả phí." });
+  }
+  try {
+    const lesson = await lessonService.getLessonForLearningChat(req.course, req.params.sectionId, req.params.lessonId, req.user);
+    const data = await askLessonVideo(lesson, req.body);
+    return res.status(data.status === "preparing" ? 202 : 200).json({ success: true, data });
+  } catch (error) {
+    if (error.statusCode && error.statusCode < 500) {
+      return res.status(error.statusCode).json({ success: false, message: error.message });
+    }
+    return handleError(res, error);
+  }
 };
 
 export const createLesson = async (req, res) => {

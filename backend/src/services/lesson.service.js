@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { Section, Lesson, LessonProgress, LessonQuestion } from "../models/index.js";
+import ResourceUpload from "../models/resource-upload.model.js";
 
 const fail = (message, statusCode = 400) => {
   const error = new Error(message);
@@ -24,14 +25,14 @@ const findSection = async (course, sectionId) => {
   return section;
 };
 
-const studentLessonFields = "-aiJobId -aiVideoPublicId -moderationReason -moderationSource -moderationStartedAt -moderationCheckAfter";
+const studentLessonFields = "-aiJobId -aiVideoPublicId -moderationReason -moderationSource -moderationStartedAt -moderationCheckAfter -resources.contentReview";
 
-const findLesson = async (course, section, lessonId, student = false) => {
+const findLesson = async (course, section, lessonId, student = false, fields = student ? studentLessonFields : "") => {
   checkId(lessonId, "lessonId");
   const filter = { _id: lessonId, course: course._id, section: section._id };
   if (student) filter.moderationStatus = "approved";
   const query = Lesson.findOne(filter);
-  const lesson = await (student ? query.select(studentLessonFields) : query);
+  const lesson = await (fields ? query.select(fields) : query);
   if (!lesson) fail("Không tìm thấy bài học trong chương này.", 404);
   return lesson;
 };
@@ -56,10 +57,10 @@ const validateUrl = (value, label, required = false) => {
 };
 
 const resourceTypes = new Set(["pdf", "doc", "docx", "ppt", "pptx", "xls", "xlsx", "zip", "rar", "txt", "other"]);
-const validateResources = (resources) => {
+const validateResources = async (resources) => {
   if (!Array.isArray(resources)) fail("resources phải là một mảng.");
   if (resources.length > 100) fail("Một bài học chỉ được có tối đa 100 tài liệu.");
-  return resources.map((r, index) => {
+  const validated = resources.map((r, index) => {
     if (!r || typeof r !== "object" || Array.isArray(r)) fail(`Tài liệu thứ ${index + 1} không hợp lệ.`);
     const name = validateText(r.name, `Tên tài liệu ${index + 1}`, 255, true);
     if (!resourceTypes.has(r.type)) fail(`Loại tài liệu thứ ${index + 1} không hợp lệ.`);
@@ -70,10 +71,16 @@ const validateResources = (resources) => {
     }
     return { name, type: r.type, url, sizeBytes };
   });
+  if (!validated.length) return validated;
+
+  const uploads = await ResourceUpload.find({ url: { $in: validated.map(({ url }) => url) } })
+    .select("url contentReview").lean();
+  const reviewsByUrl = new Map(uploads.map(({ url, contentReview }) => [url, contentReview]));
+  return validated.map((resource) => ({ ...resource, contentReview: reviewsByUrl.get(resource.url) }));
 };
 
 const allowedFields = new Set(["title", "videoUrl", "videoProvider", "videoPublicId", "content", "resources", "durationSeconds", "isPreview"]);
-const parseData = (data, creating = false) => {
+const parseData = async (data, creating = false) => {
   if (!data || typeof data !== "object" || Array.isArray(data)) fail("Dữ liệu bài học không hợp lệ.");
   const keys = Object.keys(data);
   if (!keys.length) fail("Cần cung cấp ít nhất một trường để cập nhật.");
@@ -100,7 +107,6 @@ const parseData = (data, creating = false) => {
     fail("videoPublicId chỉ được sử dụng với video Cloudinary.");
   }
   if (Object.hasOwn(data, "content")) result.content = validateText(data.content, "Nội dung", 200000);
-  if (Object.hasOwn(data, "resources")) result.resources = validateResources(data.resources);
   if (Object.hasOwn(data, "durationSeconds")) {
     if (typeof data.durationSeconds !== "number" || !Number.isSafeInteger(data.durationSeconds) || data.durationSeconds < 0) {
       fail("durationSeconds phải là số nguyên không âm.");
@@ -111,6 +117,7 @@ const parseData = (data, creating = false) => {
     if (typeof data.isPreview !== "boolean") fail("isPreview phải là true hoặc false.");
     result.isPreview = data.isPreview;
   }
+  if (Object.hasOwn(data, "resources")) result.resources = await validateResources(data.resources);
   return result;
 };
 
@@ -141,6 +148,12 @@ export const getLessonById = async (course, sectionId, lessonId, user) => {
   return findLesson(course, section, lessonId, user.role === "student");
 };
 
+export const getLessonForLearningChat = async (course, sectionId, lessonId, user) => {
+  const section = await findSection(course, sectionId);
+  return findLesson(course, section, lessonId, user.role === "student",
+    "course videoProvider videoUrl videoPublicId aiJobId aiVideoPublicId");
+};
+
 export const resetLessonModerationAfterRetry = (lesson) => Lesson.updateOne(
   { _id: lesson._id, updatedAt: lesson.updatedAt, moderationStatus: "needs_review" },
   { $set: {
@@ -152,7 +165,7 @@ export const resetLessonModerationAfterRetry = (lesson) => Lesson.updateOne(
 export const createLesson = async (course, sectionId, data) => {
   checkEditable(course);
   const section = await findSection(course, sectionId);
-  const values = parseData(data, true);
+  const values = await parseData(data, true);
   const nextOrder = await normalizeOrders(course._id, section._id);
   return Lesson.create({ ...values, course: course._id, section: section._id, order: nextOrder });
 };
@@ -161,7 +174,7 @@ export const updateLesson = async (course, sectionId, lessonId, data) => {
   checkEditable(course);
   const section = await findSection(course, sectionId);
   const lesson = await findLesson(course, section, lessonId);
-  const values = parseData(data);
+  const values = await parseData(data);
   lesson.set(values);
   if (lesson.isModified(["videoUrl", "videoProvider", "videoPublicId"])) {
     lesson.set({ aiJobId: "", aiVideoPublicId: "" });

@@ -213,6 +213,8 @@ export const lessonApi = {
   get: (courseId, sectionId, lessonId) =>
 
     body(api.get(`${lessonsPath(courseId, sectionId)}/${lessonId}`)),
+  askVideo: (courseId, sectionId, lessonId, payload, signal) =>
+    body(api.post(`${lessonsPath(courseId, sectionId)}/${lessonId}/ai/chat`, payload, { signal })),
   getModeration: (courseId, sectionId, lessonId) =>
     body(api.get(`${lessonsPath(courseId, sectionId)}/${lessonId}/ai/moderation`)),
   retryModeration: (courseId, sectionId, lessonId) =>

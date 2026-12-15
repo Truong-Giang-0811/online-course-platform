@@ -36,3 +36,41 @@ The current AI background task runs in the service process and is not a durable 
 
 ## Duong dan du an cua giang 
 cd D:\CODE\Ngon_ngu_kich_ban\Bao_cao_cuoi_ki
+
+## Kiểm duyệt tài liệu đính kèm
+
+`POST /api/uploads/file` nhận tối đa 20 MB. Backend gửi tệp đến ClamD và chỉ tiếp tục khi trình quét xác nhận sạch. Nếu trình quét báo tệp có vấn đề, backend trả `422`. Nếu dịch vụ quét lỗi hoặc hết thời gian chờ, backend trả `503`.
+
+Sau bước quét, AI Service dùng Gemini để kiểm tra PDF và TXT tối đa 10 MB. AI Service kiểm tra TXT UTF-8 tối đa 128 KiB. Các định dạng khác, tệp vượt giới hạn AI và kết quả chưa chắc chắn được ghi nhận để quản trị viên kiểm tra. Kết quả AI hiển thị trong bài học có tài liệu đính kèm. Quản trị viên quyết định duyệt nội dung bài học trước khi xuất bản. Tệp được tải lên Cloudinary sau khi đã quét mã độc và có kết quả bước kiểm tra nội dung. Kết quả được gắn với URL tệp do backend tạo. Link nhập trực tiếp và tài liệu cũ chưa có kết quả vẫn đi qua luồng duyệt thủ công.
+
+Chạy ClamAV với cơ sở dữ liệu chữ ký cập nhật qua `freshclam`. Đặt ClamD trên mạng riêng có thể truy cập từ backend. Ví dụ cấu hình backend khi ClamD chạy cùng máy.
+
+```env
+CLAMD_HOST=127.0.0.1
+CLAMD_PORT=3310
+CLAMD_TIMEOUT_MS=30000
+```
+
+Trong `clamd.conf`, bật cổng TCP cho backend và đặt giới hạn quét phù hợp với dung lượng upload. Ví dụ dưới đây dành cho backend và ClamD chạy cùng máy. Nếu chạy trên hai máy hoặc container, dùng địa chỉ mạng riêng thay cho `127.0.0.1`. Bật cảnh báo khi tệp mã hóa hoặc vượt giới hạn phân tích.
+Mở PowerShell bằng Run as administrator, vào thư mục gốc dự án rồi chạy lệnh bạn cần
+# Bật
+.\ai_services\storage\clamav\clamav.cmd start
+
+# Tắt
+.\ai_services\storage\clamav\clamav.cmd stop
+
+# Xem trạng thái
+.\ai_services\storage\clamav\clamav.cmd status
+
+```conf
+TCPSocket 3310
+TCPAddr 127.0.0.1
+StreamMaxLength 20M
+MaxFileSize 20M
+MaxScanSize 100M
+AlertExceedsMax yes
+AlertEncryptedArchive yes
+AlertEncryptedDoc yes
+```
+
+Cấu hình `AI_SERVICE_URL` và `AI_SERVICE_API_KEY` như phần AI Service ở trên. Đặt `GEMINI_API_KEY` trong môi trường của AI Service để bật đánh giá nội dung tự động. [Tài liệu ClamAV](https://docs.clamav.net/manual/Usage/Scanning.html)

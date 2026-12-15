@@ -37,7 +37,8 @@ class Settings(BaseSettings):
     # Whisper transcription
     whisper_model: str = "small"
     whisper_device: str = "cpu"
-    whisper_language: str = "vi"
+    whisper_compute_type: str = "int8"
+    whisper_language: str = "en"
     transcription_timeout_seconds: int = 3600
 
     # Frame extraction
@@ -74,6 +75,11 @@ class Settings(BaseSettings):
     # Moderation
     moderation_model: str = "gemini-3.1-flash-lite"
     moderation_timeout_seconds: float = Field(default=45.0, gt=0)
+
+    # Learning assistant
+    learning_chat_model: str = "gemini-3.1-flash-lite"
+    learning_chat_timeout_seconds: float = Field(default=40.0, gt=0)
+    learning_chat_max_cosine_distance: float = Field(default=0.65, ge=0, le=2)
 
 
     model_config = SettingsConfigDict(

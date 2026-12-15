@@ -1,4 +1,5 @@
 import Lesson from "../models/lesson.model.js";
+import { resourceReviewStatuses } from "../models/resource-upload.model.js";
 
 const getAiServiceConfig = () => {
   const baseUrl = process.env.AI_SERVICE_URL;
@@ -9,6 +10,34 @@ const getAiServiceConfig = () => {
     throw error;
   }
   return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey };
+};
+
+export const reviewResourceContent = async (buffer, type) => {
+  if (!["pdf", "txt"].includes(type)) {
+    return { status: "needs_review", reason: "Quản trị viên cần kiểm tra nội dung của định dạng tài liệu này." };
+  }
+  if (buffer.length > 10 * 1024 * 1024) {
+    return { status: "needs_review", reason: "Tài liệu vượt giới hạn 10 MB của kiểm duyệt nội dung bằng AI." };
+  }
+
+  try {
+    const { baseUrl, apiKey } = getAiServiceConfig();
+    const response = await fetch(`${baseUrl}/api/v1/resources/moderation?file_type=${type}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream", "X-AI-Service-Key": apiKey },
+      body: buffer,
+      signal: AbortSignal.timeout(75000),
+    });
+    if (!response.ok) throw new Error(`AI Service HTTP ${response.status}`);
+    const { status, reason } = await response.json();
+    if (!resourceReviewStatuses.includes(status) || typeof reason !== "string" || !reason.trim()) {
+      throw new Error("Kết quả kiểm duyệt tài liệu không hợp lệ.");
+    }
+    return { status, reason: reason.trim().slice(0, 500) };
+  } catch (error) {
+    console.warn("Không thể hoàn tất kiểm duyệt AI cho tài liệu.", error.message);
+    return { status: "needs_review", reason: "AI chưa kiểm tra được nội dung. Quản trị viên cần kiểm tra tài liệu." };
+  }
 };
 
 export const ingestLessonVideo = async ({ courseId, lesson }) => {
@@ -101,6 +130,47 @@ export const getLessonVideoJob = async (lesson) => {
   if (!job || job.lesson_id !== String(lesson._id) || job.course_id !== String(lesson.course) ||
       new URL(job.original_url).href !== new URL(lesson.videoUrl).href) return null;
   return job;
+};
+
+export const askLessonVideo = async (lesson, body) => {
+  const question = typeof body?.question === "string" ? body.question.trim() : "";
+  const previousQuestions = body?.previous_questions ?? [];
+  if (!question || [...question].length > 1000 || !Array.isArray(previousQuestions) ||
+      previousQuestions.length > 2 || previousQuestions.some((value) =>
+        typeof value !== "string" || !value.trim() || [...value.trim()].length > 1000)) {
+    throw Object.assign(new Error("Nhập câu hỏi từ 1 đến 1.000 ký tự và tối đa hai câu hỏi trước đó."), { statusCode: 400 });
+  }
+
+  const job = await getLessonVideoJob(lesson);
+  if (!job) {
+    throw Object.assign(new Error("Video này chưa có dữ liệu cho trợ lý học tập."), { statusCode: 409 });
+  }
+
+  const { baseUrl, apiKey } = getAiServiceConfig();
+  let response;
+  let data;
+  try {
+    response = await fetch(`${baseUrl}/api/v1/videos/jobs/${encodeURIComponent(job.job_id)}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-AI-Service-Key": apiKey },
+      body: JSON.stringify({ question, previous_questions: previousQuestions.map((value) => value.trim()) }),
+      signal: AbortSignal.timeout(85000),
+    });
+    data = await response.json();
+  } catch (cause) {
+    const timedOut = cause.name === "TimeoutError";
+    throw Object.assign(new Error(timedOut ? "Trợ lý phản hồi quá lâu. Hãy thử lại." : "Không thể nhận phản hồi từ trợ lý học tập.", { cause }), {
+      statusCode: timedOut ? 504 : 502,
+    });
+  }
+
+  if (response.status === 202 && data?.status === "preparing") return data;
+  if (response.ok && ["answered", "insufficient_context"].includes(data?.status) &&
+      typeof data.answer === "string" && Array.isArray(data.citations)) return data;
+
+  const knownStatus = [409, 429, 502, 503, 504].includes(response.status);
+  throw Object.assign(new Error(knownStatus && typeof data?.detail === "string"
+    ? data.detail : "Trợ lý học tập chưa thể xử lý câu hỏi này."), { statusCode: knownStatus ? response.status : 502 });
 };
 
 export const ensureLessonVideoJob = async (lesson) => {

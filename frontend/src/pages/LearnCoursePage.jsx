@@ -44,6 +44,7 @@ import { formatDuration } from "../utils/constants";
 import { getYouTubeEmbedUrl } from "../utils/youtube";
 
 import Alert from "../components/Alert";
+import LessonVideoChat from "../components/LessonVideoChat";
 
 import "./LearnCoursePage.css";
 
@@ -112,7 +113,7 @@ const isDirectVideo = (lesson) => {
 // VIDEO PLAYER
 // ============================================================
 
-function VideoPlayer({ lesson }) {
+function VideoPlayer({ lesson, videoRef }) {
   const videoUrl = lesson?.videoUrl?.trim() || "";
 
   const youtubeEmbedUrl = videoUrl
@@ -156,6 +157,7 @@ function VideoPlayer({ lesson }) {
       <div className="watch-player">
         <video
           key={lesson._id}
+          ref={videoRef}
           src={videoUrl}
           controls
           playsInline
@@ -670,6 +672,7 @@ export default function LearnCoursePage() {
 
   const navigate = useNavigate();
   const { user } = useAuth();
+  const videoRef = useRef(null);
 
   const role = user?.role || "student";
 
@@ -1051,6 +1054,16 @@ export default function LearnCoursePage() {
     selectedLesson &&
     getId(selectedLesson) === targetLessonId;
 
+  const canUseVideoChat = user?.role === "student" && Number(course.price) > 0;
+
+  const seekVideo = (seconds) => {
+    const video = videoRef.current;
+    if (!video || !Number.isFinite(seconds) || seconds < 0) return;
+
+    video.currentTime = Number.isFinite(video.duration) ? Math.min(seconds, video.duration) : seconds;
+    video.scrollIntoView({ block: "center" });
+  };
+
   // ==========================================================
   // RENDER
   // ==========================================================
@@ -1096,6 +1109,7 @@ export default function LearnCoursePage() {
 
               <VideoPlayer
                 lesson={selectedLesson}
+                videoRef={videoRef}
               />
 
               {/* TITLE & META */}
@@ -1143,6 +1157,16 @@ export default function LearnCoursePage() {
                   </div>
                 </div>
               </div>
+
+              {canUseVideoChat && selectedLesson.videoProvider === "cloudinary" && selectedLesson.videoUrl && (
+                <LessonVideoChat
+                  key={`${targetLessonId}:${selectedLesson.videoUrl}`}
+                  courseId={courseId}
+                  sectionId={targetSectionId}
+                  lessonId={targetLessonId}
+                  onSeek={seekVideo}
+                />
+              )}
 
               {/* DESCRIPTION */}
 

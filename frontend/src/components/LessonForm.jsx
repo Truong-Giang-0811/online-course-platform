@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { uploadApi } from "../api/services";
 import Alert from "./Alert";
 import FileUploadButton from "./FileUploadButton";
+import { ResourceContentReview } from "./LessonModeration";
 import { MAX_FILE_MB, RESOURCE_ACCEPT, RESOURCE_TYPES, formatBytes } from "../utils/constants";
 import { validateLesson } from "../utils/validation";
 import { getYouTubeEmbedUrl } from "../utils/youtube";
@@ -17,7 +18,13 @@ const toForm = (lesson) => ({
   content: lesson?.content || "",
   durationSeconds: String(lesson?.durationSeconds ?? 0),
   isPreview: Boolean(lesson?.isPreview),
-  resources: (lesson?.resources || []).map((r) => ({ name: r.name, type: r.type, url: r.url, sizeBytes: r.sizeBytes || 0 })),
+  resources: (lesson?.resources || []).map((resource) => ({
+    name: resource.name,
+    type: resource.type,
+    url: resource.url,
+    sizeBytes: resource.sizeBytes || 0,
+    contentReview: resource.contentReview,
+  })),
 });
 
 // Tạo payload đúng các trường mà lesson.service.js cho phép.
@@ -42,6 +49,7 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadingResource, setUploadingResource] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [videoFileName, setVideoFileName] = useState("");
   const videoInputRef = useRef(null);
@@ -84,11 +92,22 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
     }
   };
 
-  const updateResource = (index, field, value) =>
-    setForm({ ...form, resources: form.resources.map((r, i) => (i === index ? { ...r, [field]: value } : r)) });
+  const updateResource = (index, field, value) => {
+    setForm((current) => ({
+      ...current,
+      resources: current.resources.map((resource, i) => {
+        if (i !== index) return resource;
+        const updated = { ...resource, [field]: value };
+        if (field === "url" && value !== resource.url) updated.contentReview = undefined;
+        return updated;
+      }),
+    }));
+  };
 
+  const busy = submitting || uploadingVideo || uploadingResource;
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     const validationError = validateLesson(form);
     if (validationError) {
       setError(validationError);
@@ -169,44 +188,50 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
 
       <fieldset>
         <legend>Tài liệu đính kèm</legend>
-        {form.resources.map((r, index) => (
-          <div className="resource-row" key={index}>
-            <input
-              aria-label={`Tên tài liệu ${index + 1}`}
-              placeholder="Tên"
-              value={r.name}
-              onChange={(e) => updateResource(index, "name", e.target.value)}
-            />
-            <select value={r.type} onChange={(e) => updateResource(index, "type", e.target.value)}>
-              {RESOURCE_TYPES.map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-            <input
-              aria-label={`URL tài liệu ${index + 1}`}
-              placeholder="https://..."
-              value={r.url}
-              onChange={(e) => updateResource(index, "url", e.target.value)}
-            />
-            <span className="muted small">{r.sizeBytes > 0 ? formatBytes(r.sizeBytes) : ""}</span>
-            <button
-              type="button"
-              className="btn btn-sm btn-danger"
-              aria-label={`Xóa tài liệu ${index + 1}`}
-              onClick={() => setForm({ ...form, resources: form.resources.filter((_, i) => i !== index) })}
-            >
-              ✕
-            </button>
-          </div>
+        {form.resources.map((resource, index) => (
+          <Fragment key={index}>
+            <div className="resource-row">
+              <input
+                aria-label={`Tên tài liệu ${index + 1}`}
+                placeholder="Tên"
+                value={resource.name}
+                onChange={(e) => updateResource(index, "name", e.target.value)}
+              />
+              <select value={resource.type} onChange={(e) => updateResource(index, "type", e.target.value)}>
+                {RESOURCE_TYPES.map((type) => (
+                  <option key={type}>{type}</option>
+                ))}
+              </select>
+              <input
+                aria-label={`URL tài liệu ${index + 1}`}
+                placeholder="https://..."
+                value={resource.url}
+                onChange={(e) => updateResource(index, "url", e.target.value)}
+              />
+              <span className="muted small">{resource.sizeBytes > 0 ? formatBytes(resource.sizeBytes) : ""}</span>
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                aria-label={`Xóa tài liệu ${index + 1}`}
+                onClick={() => setForm((current) => ({ ...current, resources: current.resources.filter((_, i) => i !== index) }))}
+              >
+                ✕
+              </button>
+            </div>
+            <ResourceContentReview review={resource.contentReview} />
+          </Fragment>
         ))}
         <div className="actions">
           <FileUploadButton
             label="Tải file lên"
+            busyLabel="Đang quét và kiểm tra tài liệu…"
             accept={RESOURCE_ACCEPT}
             maxSizeMb={MAX_FILE_MB}
             upload={uploadApi.file}
             onUploaded={(resource) => setForm((current) => ({ ...current, resources: [...current.resources, resource] }))}
             onError={setError}
+            onUploadingChange={setUploadingResource}
+            disabled={submitting}
           />
           <button
             type="button"
@@ -220,7 +245,7 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
       </fieldset>
 
       <div className="actions">
-        <button className="btn btn-primary" disabled={submitting || uploadingVideo}>
+        <button className="btn btn-primary" disabled={busy}>
           {lesson ? "Lưu bài học" : "Thêm bài học"}
         </button>
         <button type="button" className="btn" onClick={onCancel}>
