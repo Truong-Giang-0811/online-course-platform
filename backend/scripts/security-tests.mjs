@@ -13,6 +13,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { getPasswordError } from "../src/utils/password.js";
 import { signAccessToken } from "../src/utils/jwt.js";
+import { totpAt } from "../src/utils/totp.js";
 
 const BACKEND_DIR = new URL("..", import.meta.url);
 dotenv.config({ path: new URL(".env", BACKEND_DIR), quiet: true });
@@ -123,6 +124,43 @@ await test("TC-05c", 5, "Mật khẩu trong database được băm bằng bcrypt
   const all = await users.find({}, { projection: { passwordHash: 1 } }).toArray();
   const hashed = all.filter((u) => /^\$2[aby]\$\d{2}\$/.test(u.passwordHash || "")).length;
   return { ok: all.length > 0 && hashed === all.length, detail: `${hashed}/${all.length} tài khoản dùng bcrypt` };
+});
+
+await test("TC-05d", 5, "Đăng nhập không có CAPTCHA (Cloudflare Turnstile) bị từ chối", async () => {
+  if (!process.env.TURNSTILE_SECRET_KEY) return { skip: "chưa đặt TURNSTILE_SECRET_KEY trong .env" };
+  const res = await req(LOCAL, "/api/auth/login", { method: "POST", body: { email: "nobody@example.invalid", password: "Wrong-Passw0rd!" } });
+  const data = await json(res);
+  return { ok: res.status === 400 && /CAPTCHA/i.test(data.message), detail: `HTTP ${res.status}: ${data.message}` };
+});
+await test("TC-05e", 5, "Quên mật khẩu không tiết lộ email có tồn tại hay không", async () => {
+  if (process.env.TURNSTILE_SECRET_KEY) return { skip: "đang bật CAPTCHA — kiểm tra thủ công trên trang /forgot-password" };
+  const res = await req(LOCAL, "/api/auth/forgot-password", { method: "POST", body: { email: "khong-ton-tai@example.invalid" } });
+  const data = await json(res);
+  return { ok: res.status === 200 && /Nếu email hợp lệ/.test(data.message), detail: `HTTP ${res.status}: ${data.message}` };
+});
+await test("TC-05f", 5, "Mã 2FA (TOTP) đúng chuẩn RFC 6238 — tương thích Google Authenticator", () => {
+  const code = totpAt("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", Math.floor(59 / 30));
+  return { ok: code === "287082", detail: `vector chuẩn RFC tại T=59s → ${code} (mong đợi 287082)` };
+});
+await test("TC-05g", 5, "Token bước 2FA (chưa nhập mã) không dùng được để gọi API", async () => {
+  if (!admin) return { skip: "không có tài khoản admin trong database" };
+  const pending = jwt.sign({ sub: String(admin._id), typ: "2fa" }, process.env.JWT_SECRET, {
+    expiresIn: "5m", issuer: "online-course-api", audience: "online-course-2fa",
+  });
+  const res = await req(LOCAL, "/api/auth/me", { token: pending });
+  return { ok: res.status === 401, detail: `GET /api/auth/me với token 2FA: HTTP ${res.status}` };
+});
+await test("TC-05h", 5, "Secret 2FA trong database được mã hóa (AES-256-GCM)", async () => {
+  const withSecret = await users.find({ twoFactorSecret: { $exists: true } }, { projection: { twoFactorSecret: 1 } }).toArray();
+  if (!withSecret.length) return { skip: "chưa có tài khoản nào bật 2FA" };
+  const plain = withSecret.filter((u) => /^[A-Z2-7]{16,}$/.test(u.twoFactorSecret)).length;
+  return { ok: plain === 0, detail: `${withSecret.length - plain}/${withSecret.length} secret được mã hóa` };
+});
+await test("TC-05i", 5, "Token Google giả mạo bị từ chối", async () => {
+  const res = await req(LOCAL, "/api/auth/google", { method: "POST", body: { credential: "eyJhbGciOiJSUzI1NiJ9.eyJlbWFpbCI6ImFkbWluQGV4YW1wbGUuY29tIn0.gia-mao" } });
+  if (res.status === 503) return { skip: "chưa đặt GOOGLE_CLIENT_ID trong .env" };
+  const data = await json(res);
+  return { ok: res.status === 401, detail: `HTTP ${res.status}: ${data.message}` };
 });
 
 // ─────────────────────────────────────────────────────────────

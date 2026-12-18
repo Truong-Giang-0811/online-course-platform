@@ -26,6 +26,36 @@ export const authApi = {
 
   me: () =>
     body(api.get("/auth/me")),
+
+  google: (payload) =>
+    body(api.post("/auth/google", payload)),
+
+  verifyEmail: (payload) =>
+    body(api.post("/auth/verify-email", payload)),
+
+  resendVerification: (email) =>
+    body(api.post("/auth/resend-verification", { email })),
+
+  forgotPassword: (payload) =>
+    body(api.post("/auth/forgot-password", payload)),
+
+  verifyResetCode: (payload) =>
+    body(api.post("/auth/forgot-password/verify", payload)),
+
+  resetPassword: (payload) =>
+    body(api.post("/auth/reset-password", payload)),
+
+  verifyTwoFactor: (payload) =>
+    body(api.post("/auth/2fa/verify", payload)),
+
+  setupTwoFactor: () =>
+    body(api.post("/auth/2fa/setup")),
+
+  enableTwoFactor: (code) =>
+    body(api.post("/auth/2fa/enable", { code })),
+
+  disableTwoFactor: (code) =>
+    body(api.post("/auth/2fa/disable", { code })),
 };
 
 // ============================================================

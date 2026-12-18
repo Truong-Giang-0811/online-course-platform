@@ -4,6 +4,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/auth-context";
 import { getErrorMessage } from "../api/client";
 import { getPasswordError } from "../utils/validation";
+import Turnstile from "../components/Turnstile";
+import { captchaEnabled } from "../utils/captcha";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -167,6 +169,8 @@ export default function BecomeInstructorPage() {
 
   const [registerError, setRegisterError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   const setField = (field, value) => {
     setForm((old) => ({
@@ -280,6 +284,11 @@ export default function BecomeInstructorPage() {
       return;
     }
 
+    if (captchaEnabled && !captchaToken) {
+      setRegisterError("Vui lòng xác nhận CAPTCHA.");
+      return;
+    }
+
     if (typeof registerInstructor !== "function") {
       setRegisterError(
         "Chức năng đăng ký giảng viên chưa được kết nối với hệ thống xác thực."
@@ -299,6 +308,7 @@ export default function BecomeInstructorPage() {
         experience,
         courseIdea: courseTitle,
         introduction,
+        captchaToken,
       });
 
       if (registeredUser?.role !== "instructor") {
@@ -307,12 +317,10 @@ export default function BecomeInstructorPage() {
         );
       }
 
-      window.alert(
-        "Đăng ký tài khoản giảng viên thành công! Vui lòng đăng nhập để bắt đầu giảng dạy."
-      );
-
-      navigate("/login", {
+      // Tài khoản mới phải nhập mã OTP gửi qua email trước khi đăng nhập.
+      navigate("/verify-email", {
         replace: true,
+        state: { email },
       });
     } catch (error) {
       setRegisterError(
@@ -321,6 +329,8 @@ export default function BecomeInstructorPage() {
           "Đăng ký giảng viên thất bại. Vui lòng thử lại."
         )
       );
+      setCaptchaToken("");
+      setCaptchaKey((key) => key + 1);
     } finally {
       setSubmitting(false);
     }
@@ -1197,6 +1207,11 @@ export default function BecomeInstructorPage() {
                     {registerError}
                   </p>
                 )}
+
+                <Turnstile
+                  key={captchaKey}
+                  onToken={setCaptchaToken}
+                />
 
                 {/* NÚT ĐĂNG KÝ */}
                 <button

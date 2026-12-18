@@ -26,6 +26,7 @@ import { profileApi } from "../api/services";
 import { useAuth } from "../context/auth-context";
 import { ROLE_LABELS } from "../utils/constants";
 import Alert from "../components/Alert";
+import TwoFactorSettings from "../components/TwoFactorSettings";
 
 import "./ProfilePage.css";
 
@@ -892,6 +893,8 @@ export default function ProfilePage() {
               </button>
             </form>
           </section>
+
+          <TwoFactorSettings />
 
           <section className="profile-card profile-session">
             <div className="profile-section-title">
