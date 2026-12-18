@@ -1,5 +1,196 @@
-.market-course-actions{display:flex;gap:7px;margin-top:10px}
-.market-course-actions button{flex:1;min-width:0;padding:8px 7px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);font-size:9px;font-weight:750;cursor:pointer}
-.market-course-actions button:first-child{border-color:color-mix(in srgb,var(--primary) 35%,var(--border));color:var(--primary)}
-.market-course-actions button:disabled{opacity:.55;cursor:wait}
-.market-course-feedback{display:block;margin-top:7px;color:var(--muted-foreground);font-size:9px;line-height:1.5}
+
+.cgn-market-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border, #e2eae5);
+  border-radius: 15px;
+  background: var(--card, #fff);
+  box-shadow: 0 5px 18px rgba(30, 74, 50, .045);
+  transition: transform .2s, box-shadow .2s;
+}
+
+.cgn-market-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px rgba(30, 74, 50, .09);
+}
+
+.cgn-market-image-wrap {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+}
+
+.cgn-market-image-wrap .market-course-cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  border-radius: 0;
+}
+
+.cgn-market-image-wrap .market-course-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cgn-market-image-wrap .market-course-cover > small {
+  display: none;
+}
+
+.cgn-market-fallback {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(120deg, #e5f3e9, #c8e9da);
+  color: #177b60;
+  font-size: 15px;
+  font-weight: 850;
+}
+
+.cgn-market-image-category {
+  position: absolute;
+  bottom: 11px;
+  left: 12px;
+  max-width: calc(100% - 72px);
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .96);
+  color: #25644d;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+}
+
+.cgn-market-heart {
+  position: absolute;
+  top: 11px;
+  right: 11px;
+  z-index: 3;
+}
+
+.cgn-market-heart .favorite-heart {
+  width: 39px;
+  height: 39px;
+  border-radius: 50%;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .12);
+}
+
+.cgn-market-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+  padding: 17px;
+}
+
+.cgn-market-content .market-course-category {
+  color: #168166;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.cgn-market-content h3 {
+  display: -webkit-box;
+  min-height: 44px;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 16px;
+  font-weight: 850;
+  line-height: 1.4;
+}
+
+.cgn-market-content h3 a {
+  color: var(--foreground, #263b32);
+  text-decoration: none;
+}
+
+.cgn-market-content h3 a:hover {
+  color: #168166;
+}
+
+.cgn-market-content > p {
+  margin: 0;
+  color: var(--muted-foreground, #829187);
+  font-size: 12px;
+}
+
+.cgn-market-content .market-course-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.cgn-market-content .market-course-bottom strong {
+  color: #147d69;
+  font-size: 17px;
+  font-weight: 900;
+}
+
+.cgn-market-content .market-course-bottom a {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+  background: #eaf6ee;
+  color: #168166;
+}
+
+.cgn-market-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 7px;
+}
+
+.cgn-market-actions > button,
+.cgn-market-detail-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 41px;
+  padding: 10px 12px;
+  border: 1px solid #147d69;
+  border-radius: 9px;
+  background: #147d69;
+  color: #fff !important;
+  font-size: 12px;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.cgn-market-actions > button:hover,
+.cgn-market-detail-btn:hover {
+  background: #0f6656;
+}
+
+.cgn-market-actions > button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.cgn-market-content .market-course-feedback {
+  display: block;
+  margin-top: 3px;
+  color: #168166;
+  font-size: 11px;
+  line-height: 1.5;
+}

@@ -8,9 +8,14 @@ const conversationSchema = new Schema(
       type: [{ type: Schema.Types.ObjectId, ref: "User" }],
       required: true,
       validate: {
-        validator: (items) => items.length >= 2,
-        message: "Cuộc trò chuyện phải có ít nhất hai thành viên.",
+        validator: (items) => items.length === 2 && String(items[0]) !== String(items[1]),
+        message: "Cuộc trò chuyện phải có hai thành viên khác nhau.",
       },
+    },
+    participantKey: {
+      type: String,
+      required: true,
+      immutable: true,
     },
     course: { type: Schema.Types.ObjectId, ref: "Course", default: null },
     lastMessageAt: { type: Date, default: null },
@@ -27,8 +32,14 @@ const conversationSchema = new Schema(
 
 conversationSchema.index({ participants: 1, lastMessageAt: -1 });
 
-const Conversation =
-  mongoose.models.Conversation ||
-  mongoose.model("Conversation", conversationSchema);
+conversationSchema.index(
+  { participantKey: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { participantKey: { $type: "string" } },
+  }
+);
+
+const Conversation = mongoose.models.Conversation || mongoose.model("Conversation", conversationSchema);
 
 export default Conversation;

@@ -94,7 +94,7 @@ export const checkCourseEnrollment = async (studentId, courseId) => {
   }
   return {
     enrolled: Boolean(enrollment),
-    canAccess: enrollment?.status === "active",
+    canAccess: enrollment?.status === "active" && !["pending", "rejected"].includes(course.status),
     status: enrollment?.status || null,
     enrollmentId: enrollment?._id || null,
     coursePrice: course.price,

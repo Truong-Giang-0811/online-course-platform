@@ -13,6 +13,11 @@ import {
   unpublishCourse,
 } from "../controllers/course.controller.js";
 
+import {
+  getMyOverview,
+  getMyCourseStudents,
+} from "../controllers/instructor-students.controller.js";
+
 import { authenticate } from "../middlewares/auth.middleware.js";
 import { authorize } from "../middlewares/role.middleware.js";
 
@@ -23,21 +28,38 @@ import {
 
 const router = Router();
 
-// Quản lý chương thuộc khóa học
+// Các route chương và bài học giữ nguyên.
 router.use("/:courseId/sections", sectionRoutes);
 
-// Tạo khóa học
-// Instructor phải có hồ sơ, không cần Admin xét duyệt.
+// Tạo khóa học.
 router.post(
   "/",
   authenticate,
-  authorize("instructor", "admin"),
+  authorize("instructor"),
   requireInstructorProfile,
   createCourse
 );
 
-// Danh sách khóa học của giảng viên
-// Đặt trước /:id
+// ============================================================
+// THỐNG KÊ VÀ DANH SÁCH HỌC VIÊN CỦA GIẢNG VIÊN
+// Phải đặt trước route động /:id.
+// ============================================================
+
+router.get(
+  "/mine/overview",
+  authenticate,
+  authorize("instructor"),
+  getMyOverview
+);
+
+router.get(
+  "/mine/:courseId/students",
+  authenticate,
+  authorize("instructor"),
+  getMyCourseStudents
+);
+
+// Khóa học của giảng viên.
 router.get(
   "/mine",
   authenticate,
@@ -45,7 +67,7 @@ router.get(
   getMyCourses
 );
 
-// Danh sách khóa học
+// Danh sách khóa học.
 router.get(
   "/",
   authenticate,
@@ -53,7 +75,7 @@ router.get(
   getCourses
 );
 
-// Xuất bản khóa học
+// Xuất bản / gỡ xuất bản.
 router.patch(
   "/:id/publish",
   authenticate,
@@ -62,7 +84,6 @@ router.patch(
   publishCourse
 );
 
-// Gỡ xuất bản khóa học
 router.patch(
   "/:id/unpublish",
   authenticate,
@@ -71,7 +92,7 @@ router.patch(
   unpublishCourse
 );
 
-// Chi tiết khóa học
+// Chi tiết khóa học.
 router.get(
   "/:id",
   authenticate,
@@ -79,16 +100,16 @@ router.get(
   getCourseById
 );
 
-// Cập nhật khóa học
+// Chỉnh sửa khóa học.
 router.put(
   "/:id",
   authenticate,
-  authorize("instructor", "admin"),
+  authorize("instructor"),
   requireCourseOwner,
   updateCourse
 );
 
-// Xóa khóa học
+// Xóa khóa học.
 router.delete(
   "/:id",
   authenticate,

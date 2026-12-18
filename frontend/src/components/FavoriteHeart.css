@@ -1,0 +1,126 @@
+
+.favorite-heart-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.favorite-heart {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 39px;
+  height: 39px;
+  padding: 8px;
+  border: 1px solid #e2e9e5;
+  border-radius: 10px;
+  background: #fff;
+  color: #73867d;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.favorite-heart:hover {
+  color: #e33e51;
+  border-color: #f3b7c0;
+  background: #fff4f5;
+  transform: scale(1.05);
+}
+
+.favorite-heart.is-liked {
+  color: #e53950;
+  border-color: #f5c2c9;
+  background: #fff0f2;
+}
+
+.favorite-heart.is-liked:hover {
+  color: #c9223d;
+  background: #ffe7eb;
+}
+
+.favorite-heart:disabled {
+  opacity: 0.6;
+  cursor: wait;
+  transform: none;
+}
+
+.favorite-heart svg {
+  flex-shrink: 0;
+}
+
+.favorite-heart span {
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.favorite-heart:has(span) {
+  width: auto;
+  min-width: 125px;
+  padding: 10px 13px;
+}
+
+.favorite-heart-error {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 10;
+  width: 220px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff0ef;
+  color: #ad3939;
+  font-size: 11px;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.08);
+}
+
+.favorite-heart-error {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  width: 225px;
+  padding: 10px 12px;
+  border: 1px solid #f1c6c8;
+  border-radius: 9px;
+  background: #fff3f3;
+  color: #a83942;
+  font-size: 11px;
+  line-height: 1.5;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .09);
+}
+
+.favorite-heart-error button {
+  align-self: flex-start;
+  padding: 5px 9px;
+  border: 1px solid #eeb7bd;
+  border-radius: 6px;
+  background: #fff;
+  color: #b33142;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.favorite-heart-error button:hover {
+  background: #ffe8eb;
+}
+
+.favorite-heart.is-liked {
+  color: #e53950;
+  border-color: #f5c2c9;
+  background: #fff0f2;
+}
+
+.favorite-heart.is-liked svg {
+  fill: currentColor;
+}

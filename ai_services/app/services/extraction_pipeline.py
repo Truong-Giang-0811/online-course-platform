@@ -32,8 +32,12 @@ def job_lock(job_id: str) -> asyncio.Lock:
     return lock
 
 
-async def extract(job_id: str) -> dict:
+async def extract(job_id: str, *, reuse_completed: bool = False) -> dict:
     async with job_lock(job_id):
+        if reuse_completed:
+            job = video_ingestion_service.get_job(job_id)
+            if job["status"] == "extraction_completed" and _result_path(job).is_file():
+                return get_result(job_id)
         return await _extract(job_id)
 
 

@@ -51,3 +51,38 @@ export const uploadVideoFile = (filePath, options) =>
     stream.on("error", (error) => { reader.destroy(); reject(error); });
     reader.pipe(stream);
   });
+
+  // ============================================================
+// CHAT ATTACHMENTS
+// ============================================================
+
+// Tải file riêng tư lên Cloudinary.
+export const uploadChatFile = (buffer, publicId) => {
+  return uploadBuffer(buffer, {
+    public_id: publicId,
+    resource_type: "raw",
+    type: "authenticated",
+    overwrite: false,
+  });
+};
+
+// Xóa file đính kèm.
+export const deleteChatFile = async (publicId) => {
+  if (!publicId) return;
+
+  return getCloudinary().uploader.destroy(publicId, {
+    resource_type: "raw",
+    type: "authenticated",
+    invalidate: true,
+  });
+};
+
+// Tạo URL xác thực để Backend truy xuất file.
+export const getChatFileUrl = (publicId) => {
+  return getCloudinary().url(publicId, {
+    resource_type: "raw",
+    type: "authenticated",
+    sign_url: true,
+    secure: true,
+  });
+};

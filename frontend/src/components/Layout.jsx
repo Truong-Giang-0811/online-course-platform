@@ -1,16 +1,13 @@
 
 import { useState } from "react";
-import {
-  NavLink,
-  Outlet,
-  useLocation,
-  useNavigate,
-} from "react-router-dom";
-
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { GraduationCap } from "lucide-react";
 
 import { useAuth } from "../context/auth-context";
 import { ROLE_LABELS } from "../utils/constants";
+import "./WorkspaceTheme.css";
+import { useChat } from "../context/chat-context";
+import { MessageCircle } from "lucide-react";
 
 // ============================================================
 // MENU THEO VAI TRÒ
@@ -18,117 +15,34 @@ import { ROLE_LABELS } from "../utils/constants";
 
 const menuByRole = {
   admin: [
-    {
-      to: "/dashboard",
-      label: "Tổng quan",
-      icon: "▦",
-    },
-    {
-      to: "/manage-courses",
-      label: "Quản lý khóa học",
-      icon: "▤",
-    },
-    {
-      to: "/categories",
-      label: "Danh mục",
-      icon: "▧",
-    },
-    {
-      to: "/tags",
-      label: "Thẻ khóa học",
-      icon: "◇",
-    },
-    {
-      to: "/instructors",
-      label: "Giảng viên",
-      icon: "♙",
-    },
-    {
-      to: "/enrollments",
-      label: "Đăng ký học",
-      icon: "▣",
-    },
-    {
-      to: "/manage-orders",
-      label: "Quản lý đơn hàng",
-      icon: "▤",
-    },
-    {
-      to: "/profile",
-      label: "Tài khoản",
-      icon: "◉",
-    },
+    { to: "/dashboard", label: "Tổng quan", icon: "▦" },
+    { to: "/manage-courses", label: "Quản lý khóa học", icon: "▤" },
+    { to: "/categories", label: "Danh mục", icon: "▧" },
+    { to: "/tags", label: "Thẻ khóa học", icon: "◇" },
+    { to: "/instructors", label: "Giảng viên", icon: "♙" },
+    { to: "/students", label: "Học viên", icon: "♧" },
+    { to: "/enrollments", label: "Đăng ký học", icon: "▣" },
+    { to: "/manage-orders", label: "Quản lý đơn hàng", icon: "▤" },
+    { to: "/profile", label: "Tài khoản", icon: "◉" },
   ],
 
   instructor: [
-    {
-      to: "/dashboard",
-      label: "Tổng quan",
-      icon: "▦",
-    },
-    {
-      to: "/my-courses",
-      label: "Khóa học của tôi",
-      icon: "▤",
-    },
-    {
-      to: "/courses/new",
-      label: "Tạo khóa học",
-      icon: "+",
-    },
-    {
-      to: "/categories",
-      label: "Danh mục",
-      icon: "▧",
-    },
-    {
-      to: "/profile",
-      label: "Tài khoản",
-      icon: "◉",
-    },
+    { to: "/dashboard", label: "Tổng quan", icon: "▦" },
+    { to: "/my-courses", label: "Khóa học của tôi", icon: "▤" },
+    { to: "/courses/new", label: "Tạo khóa học", icon: "+" },
+    { to: "/messages", label: "Tin nhắn", icon: <MessageCircle size={18} /> },
+    { to: "/profile", label: "Tài khoản", icon: "◉" },
   ],
 
   student: [
-    {
-      to: "/dashboard",
-      label: "Tổng quan",
-      icon: "▦",
-    },
-    {
-      to: "/courses",
-      label: "Khám phá khóa học",
-      icon: "▤",
-    },
-    {
-      to: "/my-learning",
-      label: "Khóa học của tôi",
-      icon: "▣",
-    },
-    {
-      to: "/cart",
-      label: "Giỏ hàng",
-      icon: "🛒",
-    },
-    {
-      to: "/orders",
-      label: "Đơn hàng của tôi",
-      icon: "▤",
-    },
-    {
-      to: "/wishlist",
-      label: "Yêu thích",
-      icon: "♡",
-    },
-    {
-      to: "/categories",
-      label: "Danh mục",
-      icon: "▧",
-    },
-    {
-      to: "/profile",
-      label: "Tài khoản",
-      icon: "◉",
-    },
+    { to: "/dashboard", label: "Tổng quan", icon: "▦" },
+    { to: "/courses", label: "Khám phá khóa học", icon: "▤" },
+    { to: "/my-learning", label: "Khóa học của tôi", icon: "▣" },
+    { to: "/messages", label: "Tin nhắn", icon: <MessageCircle size={18} /> },
+    { to: "/cart", label: "Giỏ hàng", icon: "🛒" },
+    { to: "/wishlist", label: "Yêu thích", icon: "♡" },
+    { to: "/orders", label: "Lịch sử mua hàng", icon: "▤" },
+    { to: "/profile", label: "Tài khoản", icon: "◉" },
   ],
 };
 
@@ -137,41 +51,22 @@ const menuByRole = {
 // ============================================================
 
 const getPageTitle = (pathname, menu) => {
-  const matchedItem = menu.find(
-    (item) => item.to === pathname
-  );
+  const matchedItem = menu.find((item) => item.to === pathname);
+  if (matchedItem) return matchedItem.label;
 
-  if (matchedItem) {
-    return matchedItem.label;
-  }
+  if (pathname === "/courses/new") return "Tạo khóa học";
+  if (pathname.includes("/edit")) return "Chỉnh sửa khóa học";
+  if (pathname.startsWith("/manage-orders")) return "Quản lý đơn hàng";
+  if (pathname.startsWith("/orders")) return "Chi tiết đơn hàng";
+  if (pathname.startsWith("/payments")) return "Lịch sử thanh toán";
+  if (pathname === "/cart") return "Giỏ hàng";
+  if (pathname === "/wishlist") return "Yêu thích";
 
-  if (pathname.includes("/edit")) {
-    return "Chỉnh sửa khóa học";
-  }
-
-  if (pathname.startsWith("/manage-orders")) {
-    return "Quản lý đơn hàng";
-  }
-
-  if (pathname.startsWith("/orders")) {
-    return "Đơn hàng";
-  }
-
-  if (pathname === "/cart") {
-    return "Giỏ hàng";
-  }
-
-  if (pathname === "/wishlist") {
-    return "Yêu thích";
-  }
-
-  if (pathname.startsWith("/learn/")) {
+  if (pathname.startsWith("/learn/") || pathname.startsWith("/watch/")) {
     return "Nội dung khóa học";
   }
 
-  if (pathname.startsWith("/courses/")) {
-    return "Chi tiết khóa học";
-  }
+  if (pathname.startsWith("/courses/")) return "Chi tiết khóa học";
 
   return "CGNdemy";
 };
@@ -182,16 +77,16 @@ const getPageTitle = (pathname, menu) => {
 
 export default function Layout() {
   const { user, logout } = useAuth();
-
+  const { unreadCount } = useChat();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 
-  // ----------------------------------------------------------
+  // ==========================================================
   // ĐĂNG XUẤT
-  // ----------------------------------------------------------
+  // ==========================================================
 
   const handleLogout = async () => {
     if (loggingOut) return;
@@ -201,60 +96,34 @@ export default function Layout() {
     try {
       await logout();
     } catch (error) {
-      // AuthProvider vẫn xóa token trong finally.
-      // Đảm bảo người dùng luôn quay về trang đăng nhập.
-      console.error(
-        "Logout request failed:",
-        error
-      );
+      console.error("Logout request failed:", error);
     } finally {
       setMenuOpen(false);
       setLoggingOut(false);
-
-      navigate("/login", {
-        replace: true,
-      });
+      navigate("/login", { replace: true });
     }
   };
 
-  // ----------------------------------------------------------
+  // ==========================================================
   // GIAO DIỆN KHÁCH CHƯA ĐĂNG NHẬP
-  // ----------------------------------------------------------
+  // ==========================================================
 
   if (!user) {
     return (
       <div className="auth-shell">
         <header className="auth-topbar">
-          <NavLink
-            to="/"
-            className="brand cgn-auth-brand"
-          >
+          <NavLink to="/" className="brand cgn-auth-brand">
             <span className="cgn-auth-brand-icon">
-              <GraduationCap
-                size={24}
-                strokeWidth={2.2}
-              />
+              <GraduationCap size={24} strokeWidth={2.2} />
             </span>
-
             <span className="cgn-auth-brand-name">
               CGN<span>demy</span>
             </span>
           </NavLink>
 
           <div className="auth-top-actions">
-            <NavLink
-              to="/login"
-              className="auth-nav-link"
-            >
-              Đăng nhập
-            </NavLink>
-
-            <NavLink
-              to="/register"
-              className="btn btn-primary"
-            >
-              Tạo tài khoản
-            </NavLink>
+            <NavLink to="/login" className="auth-nav-link">Đăng nhập</NavLink>
+            <NavLink to="/register" className="btn btn-primary">Tạo tài khoản</NavLink>
           </div>
         </header>
 
@@ -265,32 +134,18 @@ export default function Layout() {
     );
   }
 
-  // ----------------------------------------------------------
-  // GIAO DIỆN NGƯỜI DÙNG ĐÃ ĐĂNG NHẬP
-  // ----------------------------------------------------------
+  // ==========================================================
+  // GIAO DIỆN ĐÃ ĐĂNG NHẬP
+  // ==========================================================
 
   const menu = menuByRole[user.role] || [];
-
-  const pageTitle = getPageTitle(
-    location.pathname,
-    menu
-  );
-
-  const roleLabel =
-    ROLE_LABELS[user.role] || user.role;
-
-  const firstLetter = (
-    user.fullName || "U"
-  )
-    .charAt(0)
-    .toUpperCase();
+  const pageTitle = getPageTitle(location.pathname, menu);
+  const roleLabel = ROLE_LABELS[user.role] || user.role;
+  const firstLetter = (user.fullName || "U").charAt(0).toUpperCase();
 
   return (
-    <div className="app-shell">
-      {/* ============================================= */}
-      {/* MOBILE MENU OVERLAY */}
-      {/* ============================================= */}
-
+    <div className={`app-shell role-${user.role}`}>
+      {/* MOBILE OVERLAY */}
       {menuOpen && (
         <button
           type="button"
@@ -300,79 +155,52 @@ export default function Layout() {
         />
       )}
 
-      {/* ============================================= */}
       {/* SIDEBAR */}
-      {/* ============================================= */}
-
-      <aside
-        className={`sidebar ${
-          menuOpen ? "sidebar-open" : ""
-        }`}
-      >
+      <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         {/* LOGO */}
-
         <NavLink
           to="/dashboard"
           className="brand sidebar-brand"
           onClick={() => setMenuOpen(false)}
         >
-          <span className="brand-mark">
-            C
-          </span>
-
-          <span>
-            CGN<span>demy</span>
-          </span>
+          <span className="brand-mark">C</span>
+          <span>CGN<span>demy</span></span>
         </NavLink>
 
         {/* WORKSPACE LABEL */}
-
         <div className="workspace-label">
-          KHÔNG GIAN LÀM VIỆC
+          {user.role === "student" ? "KHÔNG GIAN HỌC TẬP" : "KHÔNG GIAN LÀM VIỆC"}
         </div>
 
         {/* NAVIGATION */}
-
         <nav className="sidebar-nav">
           {menu.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end
-              onClick={() =>
-                setMenuOpen(false)
-              }
-              className={({ isActive }) =>
-                `sidebar-link ${
-                  isActive ? "active" : ""
-                }`
-              }
+              onClick={() => setMenuOpen(false)}
+              className={({ isActive }) => `sidebar-link ${isActive ? "active" : ""}`}
             >
-              <span className="sidebar-icon">
-                {item.icon}
-              </span>
-
+              <span className="sidebar-icon">{item.icon}</span>
               <span>{item.label}</span>
+
+              {item.to === "/messages" && unreadCount > 0 && (
+                <span className="sidebar-message-badge" title={`${unreadCount} tin nhắn chưa đọc`}>
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
 
         {/* SIDEBAR BOTTOM */}
-
         <div className="sidebar-bottom">
           <div className="sidebar-help">
-            <div className="help-icon">
-              ?
-            </div>
-
+            <div className="help-icon">?</div>
             <div>
-              <strong>
-                Cần hỗ trợ?
-              </strong>
-
-              <small>
-                Trung tâm trợ giúp
-              </small>
+              <strong>Cần hỗ trợ?</strong>
+              <small>Trung tâm trợ giúp</small>
             </div>
           </div>
 
@@ -383,76 +211,49 @@ export default function Layout() {
             disabled={loggingOut}
           >
             <span>↪</span>
-
-            {loggingOut
-              ? "Đang đăng xuất..."
-              : "Đăng xuất"}
+            {loggingOut ? "Đang đăng xuất..." : "Đăng xuất"}
           </button>
         </div>
       </aside>
 
-      {/* ============================================= */}
       {/* MAIN CONTENT */}
-      {/* ============================================= */}
-
       <div className="main-column">
         {/* TOPBAR */}
-
         <header className="app-topbar">
           <button
             type="button"
             className="mobile-menu-button"
-            onClick={() =>
-              setMenuOpen(true)
-            }
+            onClick={() => setMenuOpen(true)}
             aria-label="Mở menu"
           >
             ☰
           </button>
 
           {/* BREADCRUMB */}
-
           <div className="breadcrumb">
-            <span>Workspace</span>
-
+            <span>CGNdemy</span>
             <b>/</b>
-
-            <strong>
-              {pageTitle}
-            </strong>
+            <strong>{pageTitle}</strong>
           </div>
 
           {/* USER INFORMATION */}
-
           <div className="topbar-profile">
-            <div className="topbar-avatar">
-              {firstLetter}
-            </div>
-
+            <div className="topbar-avatar">{firstLetter}</div>
             <div className="topbar-user-info">
-              <strong>
-                {user.fullName}
-              </strong>
-
-              <span>
-                {roleLabel}
-              </span>
+              <strong>{user.fullName}</strong>
+              <span>{roleLabel}</span>
             </div>
           </div>
         </header>
 
         {/* PAGE */}
-
         <main className="page-content">
           <Outlet />
         </main>
 
         {/* FOOTER */}
-
         <footer className="app-footer">
-          © {new Date().getFullYear()} CGNdemy
-          {" · "}
-          Nền tảng học tập trực tuyến
+          © {new Date().getFullYear()} CGNdemy · Nền tảng học tập trực tuyến
         </footer>
       </div>
     </div>

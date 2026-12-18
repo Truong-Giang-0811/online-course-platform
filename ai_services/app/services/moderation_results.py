@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -8,10 +9,32 @@ from app.agents.moderation_graph import moderation_graph
 from app.core.config import settings
 from app.schemas.moderation import ModerationResult
 from app.services import extraction_pipeline
+from app.services.video_ingestion_service import video_ingestion_service
 
 
 def _result_path(job_id: str) -> Path:
     return settings.storage_dir / "moderation" / f"{job_id}.json"
+
+
+async def run_moderation_pipeline(job_id: str) -> None:
+    jobs = video_ingestion_service.jobs
+    jobs.update(job_id, moderation_status="processing", moderation_error=None)
+    step = "Trích xuất video"
+    try:
+        await extraction_pipeline.extract(job_id, reuse_completed=True)
+        step = "Tạo dữ liệu kiểm duyệt"
+        await extraction_pipeline.build_knowledge(job_id)
+        step = "Kiểm duyệt bằng Gemini"
+        await run_moderation(job_id)
+    except asyncio.CancelledError:
+        jobs.update(job_id, moderation_status="failed", moderation_error="Tác vụ kiểm duyệt bị gián đoạn.")
+        raise
+    except Exception as exc:
+        detail = exc.detail if isinstance(exc, HTTPException) else "Xử lý thất bại. Xem log AI Service."
+        jobs.update(job_id, moderation_status="failed", moderation_error=f"{step}: {detail}"[:1000])
+        logging.exception("Video moderation pipeline failed for job %s", job_id)
+    else:
+        jobs.update(job_id, moderation_status="completed", moderation_error=None)
 
 
 async def run_moderation(job_id: str) -> ModerationResult:

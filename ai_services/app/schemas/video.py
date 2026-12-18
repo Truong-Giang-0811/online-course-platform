@@ -36,6 +36,8 @@ class VideoJobResponse(BaseModel):
     file_size_bytes: int | None = None
     content_type: str | None = None
     error_message: str | None = None
+    moderation_status: Literal["queued", "processing", "completed", "failed"] | None = None
+    moderation_error: str | None = None
     metadata_json: str | None = None
     metadata_extracted_at: datetime | None = None
     created_at: datetime
