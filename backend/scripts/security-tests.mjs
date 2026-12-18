@@ -11,6 +11,7 @@ import tls from "node:tls";
 import dotenv from "dotenv";
 import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
+import { ensureMongoDns } from "../src/libs/db.js";
 import { getPasswordError } from "../src/utils/password.js";
 import { signAccessToken } from "../src/utils/jwt.js";
 import { totpAt } from "../src/utils/totp.js";
@@ -53,6 +54,7 @@ const json = async (res) => res.json().catch(() => ({}));
 const section = (title) => console.log(`\n━━━ ${title} ━━━`);
 
 // Lấy một user thật theo vai trò để ký token hợp lệ (không cần mật khẩu, không tạo tài khoản).
+await ensureMongoDns();
 const conn = await mongoose.createConnection(process.env.MONGODB_CONNECTIONSTRING).asPromise();
 const users = conn.collection("users");
 const userByRole = (role) => users.findOne({ role, status: "active" }, { projection: { role: 1 } });

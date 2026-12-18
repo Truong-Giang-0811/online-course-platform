@@ -3,9 +3,11 @@
 //   node scripts/restore-check.mjs compare <db> <testDb>   (so số bản ghi, rồi xóa testDb)
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import { ensureMongoDns } from "../src/libs/db.js";
 
 dotenv.config({ path: new URL("../.env", import.meta.url), quiet: true });
 const [mode, db, testDb] = process.argv.slice(2);
+await ensureMongoDns();
 const conn = await mongoose.createConnection(process.env.MONGODB_CONNECTIONSTRING).asPromise();
 
 const countAll = async (name) => {
