@@ -32,7 +32,7 @@ const getOrderedLessons = async (courseId) => {
       .select("_id title order")
       .sort({ order: 1, createdAt: 1, _id: 1 })
       .lean(),
-    Lesson.find({ course: courseId })
+    Lesson.find({ course: courseId, moderationStatus: "approved" })
       .select("_id section title order durationSeconds")
       .sort({ order: 1, createdAt: 1, _id: 1 })
       .lean(),
@@ -152,7 +152,7 @@ export const getCourseProgress = async (studentId, courseId, includeLessons = tr
   };
 
   if (includeLessons) {
-    data.lessons = lessons.map((lesson, index) => {
+    data.lessons = lessons.map((lesson) => {
       const row = progressMap.get(toId(lesson));
       const duration = Number(lesson.durationSeconds) || 0;
 
@@ -168,7 +168,7 @@ export const getCourseProgress = async (studentId, courseId, includeLessons = tr
         watchedPercentage: calculateCoverage(
           mergeRanges(row?.watchedRanges || [], duration), duration
         ),
-        isLocked: !allCompleted && !row?.completed && index > firstIncompleteIndex,
+        isLocked: false,
       };
     });
   }
@@ -176,28 +176,18 @@ export const getCourseProgress = async (studentId, courseId, includeLessons = tr
   return data;
 };
 
-export const assertUnlockedLesson = async (studentId, courseId, lessonId) => {
-  validateId(lessonId);
-
-  const progress = await getCourseProgress(studentId, courseId, true);
-  const lesson = progress.lessons.find((item) => item.lessonId === toId(lessonId));
-
-  if (!lesson) fail("Bài học không thuộc khóa học này.", 404);
-  if (lesson.isLocked) {
-    fail("Bạn cần hoàn thành bài học trước để mở khóa bài này.", 403);
-  }
-
-  return lesson;
-};
-
 export const updateLessonProgress = async (studentId, courseId, lessonId, data) => {
-  const entry = await assertUnlockedLesson(studentId, courseId, lessonId);
+  validateId(lessonId);
+  await validateEnrollment(studentId, courseId);
+  const lesson = await Lesson.findOne({ _id: lessonId, course: courseId, moderationStatus: "approved" })
+    .select("durationSeconds").lean();
+  if (!lesson) fail("Không tìm thấy bài học trong khóa này.", 404);
 
   if (!data || typeof data !== "object" || Array.isArray(data)) {
     fail("Dữ liệu tiến độ không hợp lệ.");
   }
 
-  const duration = resolveDuration(entry.durationSeconds, data.mediaDurationSeconds);
+  const duration = resolveDuration(lesson.durationSeconds, data.mediaDurationSeconds);
   const position = Number(data.positionSeconds);
 
   if (!Number.isFinite(position) || position < 0 || position > duration + 1) {

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle, ArrowLeft, ArrowRight, BookOpen, CheckCircle2, ChevronDown,
-  ChevronRight, Clock3, FileText, GraduationCap, LockKeyhole,
+  ChevronRight, Clock3, FileText, GraduationCap,
   MessageCircle, Play, Send, Trash2, UserRound
 } from "lucide-react";
 
@@ -378,7 +378,6 @@ export default function LearnCoursePage() {
   const [progress, setProgress] = useState(null);
   const [progressLoading, setProgressLoading] = useState(isStudent);
   const [progressError, setProgressError] = useState("");
-  const [blockedNotice, setBlockedNotice] = useState("");
 
   const backPath = role === "instructor" ? "/my-courses" :
     role === "admin" ? "/manage-courses" : "/my-learning";
@@ -495,11 +494,6 @@ export default function LearnCoursePage() {
 
   const getLessonProgress = (id) => progressMap.get(getId(id)) || null;
 
-  const isLessonLocked = (id) => {
-    if (!isStudent) return false;
-    return Boolean(getLessonProgress(id)?.isLocked);
-  };
-
   // ==========================================================
   // SELECT LESSON
   // ==========================================================
@@ -523,15 +517,14 @@ export default function LearnCoursePage() {
   const targetSectionId = selectedEntry?.sectionId || "";
   const targetLessonId = getId(selectedEntry);
   const targetProgress = getLessonProgress(targetLessonId);
-  const targetLocked = isStudent && Boolean(targetProgress?.isLocked);
-  const progressReady = !isStudent || (!progressLoading && Boolean(progress));
+  const waitingForProgress = isStudent && progressLoading;
 
   // ==========================================================
   // FIX: /learn/:courseId PHẢI CHỐT URL BÀI HỌC CỤ THỂ
   // ==========================================================
 
   useEffect(() => {
-    if (!isStudent || !progressReady || loading || sectionId || lessonId) return;
+    if (!isStudent || waitingForProgress || loading || sectionId || lessonId) return;
 
     const nextSectionId = progress?.continueSectionId || targetSectionId;
     const nextLessonId = progress?.continueLessonId || targetLessonId;
@@ -542,7 +535,7 @@ export default function LearnCoursePage() {
       replace: true
     });
   }, [
-    isStudent, progressReady, loading, courseId, sectionId, lessonId,
+    isStudent, waitingForProgress, loading, courseId, sectionId, lessonId,
     progress?.continueSectionId, progress?.continueLessonId,
     targetSectionId, targetLessonId, navigate
   ]);
@@ -552,17 +545,10 @@ export default function LearnCoursePage() {
   // ==========================================================
 
   useEffect(() => {
-    if (loading || !progressReady || !targetSectionId || !targetLessonId) return;
+    if (loading || waitingForProgress || !targetSectionId || !targetLessonId) return;
 
     // Nếu đang ở /learn, đợi điều hướng sang URL bài cụ thể.
     if (isStudent && !sectionId && !lessonId) return;
-
-    if (targetLocked) {
-      setSelectedLesson(null);
-      setLessonLoading(false);
-      setLessonError("");
-      return;
-    }
 
     let cancelled = false;
     setLessonLoading(true);
@@ -586,8 +572,8 @@ export default function LearnCoursePage() {
     loadLesson();
     return () => { cancelled = true; };
   }, [
-    courseId, loading, progressReady, targetSectionId, targetLessonId,
-    targetLocked, isStudent, sectionId, lessonId
+    courseId, loading, waitingForProgress, targetSectionId, targetLessonId,
+    isStudent, sectionId, lessonId
   ]);
 
   // ==========================================================
@@ -597,8 +583,6 @@ export default function LearnCoursePage() {
   const goToContinueLesson = () => {
     const nextId = progress?.continueLessonId;
     const nextSection = progress?.continueSectionId;
-
-    setBlockedNotice("");
 
     if (isStudent && nextId && nextSection) {
       navigate(`/watch/${courseId}/${nextSection}/${nextId}`, { replace: true });
@@ -615,22 +599,6 @@ export default function LearnCoursePage() {
     const nextSectionId = getId(section);
     const nextLessonId = getId(lesson);
     if (!nextSectionId || !nextLessonId) return;
-
-    if (isStudent && isLessonLocked(nextLessonId)) {
-      const current = progress?.lessons?.find((item) =>
-        item.lessonId === progress?.continueLessonId
-      );
-
-      setBlockedNotice(
-        `Bài "${lesson.title}" chưa được mở khóa. ` +
-        `Bạn cần hoàn thành "${current?.title || "bài học trước đó"}" để tiếp tục.`
-      );
-
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
-
-    setBlockedNotice("");
 
     if (nextSectionId === targetSectionId && nextLessonId === targetLessonId) return;
 
@@ -664,7 +632,6 @@ export default function LearnCoursePage() {
   const nextLesson = currentLessonIndex >= 0 && currentLessonIndex < allLessons.length - 1
     ? allLessons[currentLessonIndex + 1] : null;
 
-  const nextLocked = nextLesson ? isLessonLocked(getId(nextLesson)) : false;
 
   // ==========================================================
   // UPDATE POSITION IN SIDEBAR
@@ -759,28 +726,6 @@ export default function LearnCoursePage() {
 
       <Alert>{error}</Alert>
 
-      {/* THÔNG BÁO BÀI BỊ KHÓA */}
-      {blockedNotice && (
-        <div className="watch-lock-notice" role="alert">
-          <LockKeyhole size={21} />
-          <div>
-            <strong>Bài học chưa được mở khóa</strong>
-            <p>{blockedNotice}</p>
-            <button type="button" onClick={goToContinueLesson}>
-              Quay lại bài đang học <ArrowRight size={15} />
-            </button>
-          </div>
-          <button
-            type="button"
-            className="watch-lock-dismiss"
-            onClick={() => setBlockedNotice("")}
-            aria-label="Đóng thông báo"
-          >
-            ×
-          </button>
-        </div>
-      )}
-
       {/* LỖI TẢI TIẾN ĐỘ */}
       {progressError && (
         <div className="watch-progress-error" role="alert">
@@ -800,27 +745,13 @@ export default function LearnCoursePage() {
       {/* MAIN LAYOUT */}
       <div className="watch-layout">
         <main className="watch-main">
-          {!progressReady && isStudent ? (
+          {waitingForProgress ? (
             <div className="watch-player watch-player-loading">
-              {progressLoading
-                ? "Đang tải tiến độ học tập..."
-                : "Không thể tải tiến độ. Vui lòng thử lại."}
+              Đang tải tiến độ học tập...
             </div>
           ) : isStudent && !sectionId && !lessonId && targetLessonId ? (
             <div className="watch-player watch-player-loading">
               Đang chuyển đến bài học của bạn...
-            </div>
-          ) : targetLocked ? (
-            <div className="watch-locked-panel">
-              <LockKeyhole size={48} />
-              <h2>Bài học chưa được mở khóa</h2>
-              <p>
-                Bạn cần hoàn thành những bài học trước đó theo đúng lộ trình
-                để có thể xem nội dung bài học này.
-              </p>
-              <button type="button" onClick={goToContinueLesson}>
-                <ArrowLeft size={17} /> Quay lại bài đang học
-              </button>
             </div>
           ) : lessonLoading ? (
             <div className="watch-player watch-player-loading">
@@ -970,21 +901,12 @@ export default function LearnCoursePage() {
 
                 <button
                   type="button"
-                  disabled={!nextLesson || nextLocked}
+                  disabled={!nextLesson}
                   onClick={() => openLessonEntry(nextLesson)}
-                  title={nextLocked ? "Hoàn thành bài hiện tại để mở khóa" : ""}
                 >
-                  {nextLocked && <LockKeyhole size={16} />}
                   Bài tiếp theo <ArrowRight size={16} />
                 </button>
               </div>
-
-              {nextLocked && isStudent && (
-                <p className="watch-next-locked-hint">
-                  <LockKeyhole size={15} />
-                  Xem hết bài học hiện tại để mở khóa bài tiếp theo.
-                </p>
-              )}
 
               {/* COMMENTS */}
               <LessonComments
@@ -1057,7 +979,6 @@ export default function LearnCoursePage() {
                       {sectionLessons.map((lesson, lessonIndex) => {
                         const currentLessonId = getId(lesson);
                         const state = getLessonProgress(currentLessonId);
-                        const locked = isStudent && Boolean(state?.isLocked);
                         const completed = isStudent && Boolean(state?.completed);
                         const active = targetSectionId === currentSectionId &&
                           targetLessonId === currentLessonId;
@@ -1066,18 +987,12 @@ export default function LearnCoursePage() {
                           <button
                             key={currentLessonId}
                             type="button"
-                            className={`watch-lesson ${active ? "active" : ""} ${locked ? "locked" : ""} ${completed ? "completed" : ""}`}
+                            className={`watch-lesson ${active ? "active" : ""} ${completed ? "completed" : ""}`}
                             onClick={() => openLesson(section, lesson)}
-                            aria-label={
-                              locked
-                                ? `${lesson.title} - Chưa mở khóa, cần hoàn thành bài trước`
-                                : lesson.title
-                            }
+                            aria-label={lesson.title}
                           >
                             <span className="watch-lesson-icon">
-                              {locked ? (
-                                <LockKeyhole size={15} />
-                              ) : completed ? (
+                              {completed ? (
                                 <CheckCircle2 size={16} />
                               ) : (
                                 <Play size={14} />
@@ -1088,11 +1003,6 @@ export default function LearnCoursePage() {
                               <strong>{lessonIndex + 1}. {lesson.title}</strong>
                               <small>{safeDuration(lesson.durationSeconds)}</small>
 
-                              {locked && (
-                                <small className="watch-lesson-lock-text">
-                                  <LockKeyhole size={12} /> Chưa mở khóa
-                                </small>
-                              )}
 
                               {completed && (
                                 <small className="watch-lesson-done-text">
@@ -1100,7 +1010,7 @@ export default function LearnCoursePage() {
                                 </small>
                               )}
 
-                              {!locked && !completed && isStudent &&
+                              {!completed && isStudent &&
                                 Number(state?.lastPositionSeconds) > 0 && (
                                   <small className="watch-lesson-resume-text">
                                     Đã xem đến {safeDuration(state.lastPositionSeconds)}

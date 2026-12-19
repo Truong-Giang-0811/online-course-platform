@@ -74,3 +74,11 @@ AlertEncryptedDoc yes
 ```
 
 Cấu hình `AI_SERVICE_URL` và `AI_SERVICE_API_KEY` như phần AI Service ở trên. Đặt `GEMINI_API_KEY` trong môi trường của AI Service để bật đánh giá nội dung tự động. [Tài liệu ClamAV](https://docs.clamav.net/manual/Usage/Scanning.html)
+
+
+# Thiet lap graphifyy
+winget install --id astral-sh.uv -e
+uv tool install graphifyy
+graphify extract . --code-only
+graphify cluster-only . --no-label
+Start-Process ".\graphify-out\graph.html"

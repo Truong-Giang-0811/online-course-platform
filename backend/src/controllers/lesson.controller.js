@@ -7,7 +7,6 @@ import {
   ingestLessonVideo as requestVideoIngestion,
   startVideoModeration,
 } from "../services/ai-service.service.js";
-import { getCourseProgress } from "../services/learning-progress.service.js";
 
 const handleError = (res, error) => {
   console.error("Lesson Controller Error:", error);
@@ -20,41 +19,15 @@ const handleError = (res, error) => {
 
 export const listLessons = async (req, res) => {
   try {
-    const data = await lessonService.listLessons(req.course, req.params.sectionId);
-
-    if (req.user.role !== "student") {
-      return res.status(200).json({
-        success: true,
-        message: "Lấy danh sách bài học thành công.",
-        data,
-      });
-    }
-
-    const progress = await getCourseProgress(req.user.id, req.course._id);
-    const lockedIds = new Set(
-      progress.lessons.filter((item) => item.isLocked).map((item) => item.lessonId)
-    );
-
-    const safeData = data.map((lesson) => {
-      const locked = lockedIds.has(String(lesson._id));
-
-      if (!locked) return { ...lesson, isLocked: false };
-
-      const { videoUrl, content, resources, videoPublicId, aiJobId, aiVideoPublicId, ...safeLesson } = lesson;
-
-      return {
-        ...safeLesson,
-        isLocked: true,
-        videoUrl: "",
-        content: "",
-        resources: [],
-      };
-    });
+    const lessons = await lessonService.listLessons(req.course, req.params.sectionId, req.user);
+    const data = req.user.role === "student"
+      ? lessons.map((lesson) => ({ ...lesson, isLocked: false }))
+      : lessons;
 
     return res.status(200).json({
       success: true,
       message: "Lấy danh sách bài học thành công.",
-      data: safeData,
+      data,
     });
   } catch (error) {
     return handleError(res, error);

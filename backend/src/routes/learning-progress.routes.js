@@ -49,7 +49,7 @@ router.patch("/:courseId/lessons/:lessonId", async (req, res) => {
 
     return res.json({
       success: true,
-      message: data.newlyCompleted ? "Đã hoàn thành bài học và mở khóa bài tiếp theo." : "Đã lưu tiến độ học tập.",
+      message: data.newlyCompleted ? "Đã hoàn thành bài học." : "Đã lưu tiến độ học tập.",
       data,
     });
   } catch (error) {

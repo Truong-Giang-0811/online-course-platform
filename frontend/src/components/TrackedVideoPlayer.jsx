@@ -279,10 +279,7 @@ export default function TrackedVideoPlayer({
       {isCompleted && (
         <div className="tracked-complete-notice">
           <CheckCircle2 size={20} />
-          <div>
-            <strong>Đã hoàn thành bài học!</strong>
-            <span>Bài tiếp theo đã mở khóa. Bạn có thể xem lại bài này bất cứ lúc nào.</span>
-          </div>
+          <strong>Đã hoàn thành bài học!</strong>
         </div>
       )}
 
