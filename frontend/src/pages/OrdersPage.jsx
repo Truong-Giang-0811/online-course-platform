@@ -70,6 +70,17 @@ export default function OrdersPage() {
     try {
       const response = await orderApi.getMine(id);
       setOrder(response.data);
+      if (response.data?.status === "pending") {
+        try {
+          const paymentStatus = await paymentApi.getStatus(id);
+          if (paymentStatus.data?.order?.status === "paid") {
+            const refreshed = await orderApi.getMine(id);
+            setOrder(refreshed.data);
+          }
+        } catch (err) {
+          setError(getErrorMessage(err, "Chưa thể kiểm tra trạng thái thanh toán. Vui lòng thử lại."));
+        }
+      }
     } catch (err) {
       setError(getErrorMessage(err, "Không thể tải chi tiết đơn hàng."));
     } finally {
@@ -91,6 +102,10 @@ export default function OrdersPage() {
 
     try {
       const response = await paymentApi.createCheckout(order._id);
+      if (response.data?.status === "paid") {
+        navigate(`/payment/result?orderId=${encodeURIComponent(order._id)}`, { replace: true });
+        return;
+      }
       const url = response?.data?.checkoutUrl;
       if (!url) throw new Error("Backend không trả về đường dẫn thanh toán.");
 
@@ -128,7 +143,9 @@ export default function OrdersPage() {
       setOrder(response.data);
       setNotice("Đã hủy đơn hàng.");
     } catch (err) {
-      setError(getErrorMessage(err, "Không thể hủy đơn hàng."));
+      const message = getErrorMessage(err, "Không thể hủy đơn hàng.");
+      await loadDetail();
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -278,7 +295,6 @@ export default function OrdersPage() {
             <option value="pending">Chờ thanh toán</option>
             <option value="paid">Đã thanh toán</option>
             <option value="cancelled">Đã hủy</option>
-            <option value="refunded">Đã hoàn tiền</option>
           </select>
         </label>
       </div>

@@ -42,6 +42,7 @@ const menuByRole = {
     { to: "/cart", label: "Giỏ hàng", icon: "🛒" },
     { to: "/wishlist", label: "Yêu thích", icon: "♡" },
     { to: "/orders", label: "Lịch sử mua hàng", icon: "▤" },
+    { to: "/payments", label: "Lịch sử thanh toán", icon: "▤" },
     { to: "/profile", label: "Tài khoản", icon: "◉" },
   ],
 };
@@ -59,6 +60,7 @@ const getPageTitle = (pathname, menu) => {
   if (pathname.startsWith("/manage-orders")) return "Quản lý đơn hàng";
   if (pathname.startsWith("/orders")) return "Chi tiết đơn hàng";
   if (pathname.startsWith("/payments")) return "Lịch sử thanh toán";
+  if (pathname.startsWith("/payment/")) return "Kết quả thanh toán";
   if (pathname === "/cart") return "Giỏ hàng";
   if (pathname === "/wishlist") return "Yêu thích";
 

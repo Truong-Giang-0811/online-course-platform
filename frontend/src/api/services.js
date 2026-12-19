@@ -291,6 +291,9 @@ export const discoveryApi = {
     body(
       api.get(`/discovery/courses/${id}`)
     ),
+  curriculum: (id) => body(api.get(`/discovery/courses/${id}/curriculum`)),
+  previewLesson: (id, sectionId, lessonId) =>
+    body(api.get(`/discovery/courses/${id}/sections/${sectionId}/lessons/${lessonId}/preview`)),
 };
 
 // ============================================================
@@ -411,6 +414,9 @@ export const paymentApi = {
         `/payments/orders/${orderId}/checkout`
       )
     ),
+  getStatus: (orderId) => body(api.get(`/payments/orders/${orderId}/status`)),
+  mine: (params) => body(api.get("/payments/me", { params })),
+  getMine: (paymentId) => body(api.get(`/payments/me/${paymentId}`)),
 };
 
 // ============================================================

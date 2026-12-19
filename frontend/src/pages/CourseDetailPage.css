@@ -490,6 +490,18 @@
   line-height: 1.8;
 }
 
+.public-curriculum { display: grid; gap: 10px; margin-top: 22px; }
+.public-curriculum-section { border: 1px solid var(--detail-border); border-radius: 12px; overflow: hidden; }
+.public-curriculum-section summary { display: flex; align-items: center; gap: 10px; padding: 14px; cursor: pointer; background: var(--detail-soft); }
+.public-curriculum-section summary strong { flex: 1; font-size: 14px; }
+.public-curriculum-section summary small, .public-curriculum-lesson small { color: var(--detail-muted); white-space: nowrap; }
+.public-curriculum-section:not([open]) summary svg { transform: rotate(-90deg); }
+.public-curriculum-lesson { display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--detail-border); font-size: 13px; }
+.public-curriculum-lesson > span:first-child { color: var(--detail-muted); display: flex; }
+.public-curriculum-lesson-title { flex: 1; overflow-wrap: anywhere; }
+.public-curriculum-lesson a { color: var(--detail-primary); font-weight: 600; white-space: nowrap; }
+.public-curriculum-empty { padding: 12px 14px; }
+
 /* ======================================================
    SIDEBAR
    ====================================================== */

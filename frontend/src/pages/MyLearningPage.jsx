@@ -199,7 +199,7 @@ export default function MyLearningPage() {
 
                     <div className="learning-progress-details">
                       {hasProgress ? (
-                        <span>{progress.completedLessons}/{progress.totalLessons} bài học hoàn thành</span>
+                        <span>{progress.totalLessons ? `${progress.completedLessons}/${progress.totalLessons} bài video hoàn thành` : "Chưa có bài học video"}</span>
                       ) : item.status === "active" ? (
                         <span>Chưa đồng bộ tiến độ học tập</span>
                       ) : (

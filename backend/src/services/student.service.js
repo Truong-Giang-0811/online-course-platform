@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
-import { User, Enrollment, Lesson, LessonProgress, RefreshToken } from "../models/index.js";
+import { User, Enrollment, LessonProgress, RefreshToken } from "../models/index.js";
+import { getProgressLessons, isCurrentVideoProgress, progressPercentage } from "./learning-progress.service.js";
 
 const createError = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -258,30 +259,22 @@ export const getStudentCourses = async (id, query = {}) => {
 
   const courseIds = enrollments.map((item) => item.course?._id).filter(Boolean);
 
-  const [lessonCounts, completedCounts] = courseIds.length ? await Promise.all([
-    Lesson.aggregate([
-      { $match: { course: { $in: courseIds } } },
-      { $group: { _id: "$course", count: { $sum: 1 } } },
-    ]),
-
-    LessonProgress.aggregate([
-      { $match: { student: student._id, course: { $in: courseIds }, completed: true } },
-      {
-        $lookup: {
-          from: Lesson.collection.name,
-          localField: "lesson",
-          foreignField: "_id",
-          as: "existingLesson",
-        },
-      },
-      { $unwind: "$existingLesson" },
-      { $match: { $expr: { $eq: ["$course", "$existingLesson.course"] } } },
-      { $group: { _id: "$course", count: { $sum: 1 } } },
-    ]),
-  ]) : [[], []];
-
-  const lessonMap = new Map(lessonCounts.map((item) => [String(item._id), item.count]));
-  const completedMap = new Map(completedCounts.map((item) => [String(item._id), item.count]));
+  const lessons = courseIds.length ? await getProgressLessons(courseIds) : [];
+  const completedRows = lessons.length ? await LessonProgress.find({ student: student._id, course: { $in: courseIds }, lesson: { $in: lessons.map((lesson) => lesson._id) }, completed: true })
+    .select("course lesson videoRevision").lean() : [];
+  const lessonById = new Map(lessons.map((lesson) => [String(lesson._id), lesson]));
+  const lessonMap = new Map();
+  const completedMap = new Map();
+  for (const lesson of lessons) {
+    const courseId = String(lesson.course);
+    lessonMap.set(courseId, (lessonMap.get(courseId) || 0) + 1);
+  }
+  for (const row of completedRows) {
+    const lesson = lessonById.get(String(row.lesson));
+    const courseId = String(row.course);
+    if (!lesson || String(lesson.course) !== courseId || !isCurrentVideoProgress(lesson, row)) continue;
+    completedMap.set(courseId, (completedMap.get(courseId) || 0) + 1);
+  }
 
   const courses = enrollments.map((item) => {
     const courseId = String(item.course?._id || "");
@@ -299,7 +292,7 @@ export const getStudentCourses = async (id, query = {}) => {
       status: item.status,
       totalLessons,
       completedLessons,
-      progressPercentage: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0,
+      progressPercentage: progressPercentage(completedLessons, totalLessons),
     };
   });
 

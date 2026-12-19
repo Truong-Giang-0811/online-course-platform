@@ -748,7 +748,7 @@ export default function StudentsPage() {
                                 <div style={{ width: `${Math.min(100, Math.max(0, course.progressPercentage))}%` }} />
                               </div>
 
-                              <small className="cgn-as-muted">{course.completedLessons}/{course.totalLessons} bài học đã hoàn thành</small>
+                              <small className="cgn-as-muted">{course.completedLessons}/{course.totalLessons} bài video đã hoàn thành</small>
                             </article>
                           ))}
                         </div>

@@ -15,7 +15,7 @@ Phase	Chức năng	Nội dung chính
 17	User Management	Admin quản lý người dùng, khóa và mở khóa tài khoản
 18	Notification Management	Thông báo đơn hàng, thanh toán, bài học mới, tin nhắn
 19	Conversation & Message	Nhắn tin giữa học viên và giảng viên
-20	Call Session	Quản lý phiên gọi trực tuyến
+
 
 ## AI Service integration (Video Ingestion)
 Configure the backend-to-AI-service connection:

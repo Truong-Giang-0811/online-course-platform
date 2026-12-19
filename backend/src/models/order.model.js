@@ -41,7 +41,10 @@ const orderSchema = new Schema(
       index: true,
     },
     paidAt: { type: Date, default: null },
+    enrollmentsGrantedAt: { type: Date, default: null },
     cancelledAt: { type: Date, default: null },
+    paymentOperationToken: { type: String, default: null, select: false },
+    paymentOperationUntil: { type: Date, default: null, select: false },
     // Khóa chống tạo trùng đơn khi client retry cùng một yêu cầu checkout.
     idempotencyKey: { type: String, trim: true, maxlength: 120 },
   },

@@ -14,10 +14,13 @@ import {
 } from "../api/services";
 import { useAuth } from "../context/auth-context";
 import { formatDuration } from "../utils/constants";
-import { getYouTubeEmbedUrl } from "../utils/youtube";
+import { getYouTubeId } from "../utils/youtube";
 import Alert from "../components/Alert";
 import LessonVideoChat from "../components/LessonVideoChat";
 import TrackedVideoPlayer from "../components/TrackedVideoPlayer";
+import TrackedYouTubePlayer from "../components/TrackedYouTubePlayer";
+import LessonVideoPlayer from "../components/LessonVideoPlayer";
+import { isDirectVideo } from "../utils/video";
 
 import "./LearnCoursePage.css";
 
@@ -46,75 +49,6 @@ const safeDuration = (seconds) => {
   const value = Number(seconds);
   return formatDuration(Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
 };
-
-const isDirectVideo = (lesson) => {
-  const url = lesson?.videoUrl || "";
-  return lesson?.videoProvider === "cloudinary" ||
-    /\.(mp4|webm|ogg|m4v)(?:$|\?)/i.test(url);
-};
-
-// ============================================================
-// VIDEO PLAYER CHO ADMIN / INSTRUCTOR
-// ============================================================
-
-function VideoPlayer({ lesson }) {
-  const videoUrl = lesson?.videoUrl?.trim() || "";
-  const youtubeUrl = videoUrl ? getYouTubeEmbedUrl(videoUrl) : null;
-
-  if (!videoUrl) {
-    return (
-      <div className="watch-player">
-        <div className="watch-player-empty">
-          <Play size={38} />
-          <strong>Bài học chưa có video</strong>
-          <p>Giảng viên chưa bổ sung video cho bài học này.</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (youtubeUrl) {
-    return (
-      <div className="watch-player">
-        <iframe
-          key={getId(lesson)}
-          src={youtubeUrl}
-          title={lesson.title}
-          allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
-          referrerPolicy="strict-origin-when-cross-origin"
-          allowFullScreen
-        />
-      </div>
-    );
-  }
-
-  if (isDirectVideo(lesson)) {
-    return (
-      <div className="watch-player">
-        <video
-          key={getId(lesson)}
-          src={videoUrl}
-          controls
-          playsInline
-          preload="metadata"
-          controlsList="nodownload"
-        >
-          Trình duyệt không hỗ trợ video này.
-        </video>
-      </div>
-    );
-  }
-
-  return (
-    <div className="watch-player">
-      <div className="watch-player-empty">
-        <AlertCircle size={38} />
-        <strong>Không thể phát video</strong>
-        <p>Nguồn video hiện tại không được hỗ trợ. Giảng viên cần cập nhật lại video.</p>
-      </div>
-    </div>
-  );
-}
 
 // ============================================================
 // COMMENTS - GIỮ NGUYÊN NGHIỆP VỤ
@@ -650,13 +584,15 @@ export default function LearnCoursePage() {
         item.lessonId === currentLessonId
       );
 
-      if (!oldLesson || oldLesson.lastPositionSeconds === seconds) return previous;
+      if (!oldLesson) return previous;
 
       return {
         ...previous,
+        ...result.courseProgress,
         lessons: previous.lessons.map((item) =>
           item.lessonId === currentLessonId
-            ? { ...item, lastPositionSeconds: seconds }
+            ? { ...item, lastPositionSeconds: seconds, completed: Boolean(savedProgress.completed),
+                watchedPercentage: result.watchedPercentage, completedAt: savedProgress.completedAt }
             : item
         )
       };
@@ -693,6 +629,7 @@ export default function LearnCoursePage() {
   const instructorId = getId(course.instructor);
   const currentLessonIsReady = selectedLesson && getId(selectedLesson) === targetLessonId;
   const currentIsCompleted = Boolean(targetProgress?.completed);
+  const TrackedPlayer = getYouTubeId(selectedLesson?.videoUrl) ? TrackedYouTubePlayer : isDirectVideo(selectedLesson) ? TrackedVideoPlayer : null;
 
   const canUseVideoChat = user?.role === "student" && Number(course.price) > 0;
 
@@ -770,9 +707,9 @@ export default function LearnCoursePage() {
             <>
               {/* VIDEO PLAYER */}
               <div ref={videoPlayerRef}>
-                {isStudent && isDirectVideo(selectedLesson) ? (
-                  <TrackedVideoPlayer
-                    key={targetLessonId}
+                {isStudent && TrackedPlayer ? (
+                  <TrackedPlayer
+                    key={`${targetLessonId}:${selectedLesson.videoRevision || 0}:${selectedLesson.videoUrl}`}
                     courseId={courseId}
                     lesson={selectedLesson}
                     initialPosition={targetProgress?.lastPositionSeconds || 0}
@@ -781,7 +718,7 @@ export default function LearnCoursePage() {
                     onCompleted={handleVideoCompleted}
                   />
                 ) : (
-                  <VideoPlayer lesson={selectedLesson} />
+                  <LessonVideoPlayer key={targetLessonId} lesson={selectedLesson} />
                 )}
               </div>
 
@@ -796,7 +733,7 @@ export default function LearnCoursePage() {
                     <div style={{ width: `${progress.percentage}%` }} />
                   </div>
                   <small>
-                    {progress.completedLessons}/{progress.totalLessons} bài học đã hoàn thành
+                    {progress.totalLessons ? `${progress.completedLessons}/${progress.totalLessons} bài học video đã hoàn thành` : "Khóa học chưa có bài học video"}
                   </small>
                 </div>
               )}
@@ -940,7 +877,7 @@ export default function LearnCoursePage() {
               <div className="watch-sidebar-progress">
                 <div>
                   <span>
-                    Đã hoàn thành {progress.completedLessons}/{progress.totalLessons} bài
+                    {progress.totalLessons ? `Đã hoàn thành ${progress.completedLessons}/${progress.totalLessons} bài video` : "Chưa có bài học video"}
                   </span>
                   <strong>{progress.percentage}%</strong>
                 </div>
@@ -1001,7 +938,7 @@ export default function LearnCoursePage() {
 
                             <span className="watch-lesson-copy">
                               <strong>{lessonIndex + 1}. {lesson.title}</strong>
-                              <small>{safeDuration(lesson.durationSeconds)}</small>
+                              <small>{getYouTubeId(lesson.videoUrl) || isDirectVideo(lesson) ? safeDuration(lesson.durationSeconds) : "Nội dung bài học"}</small>
 
 
                               {completed && (

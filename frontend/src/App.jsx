@@ -21,12 +21,14 @@ import HomePage from "./pages/HomePage";
 import DiscoveryPage from "./pages/DiscoveryPage";
 import MyLearningPage from "./pages/MyLearningPage";
 import LearnCoursePage from "./pages/LearnCoursePage";
+import LessonPreviewPage from "./pages/LessonPreviewPage";
 import EnrollmentsPage from "./pages/EnrollmentsPage";
 import CartPage from "./pages/CartPage";
 import WishlistPage from "./pages/WishlistPage";
 import OrdersPage from "./pages/OrdersPage";
 import AdminOrdersPage from "./pages/AdminOrdersPage";
 import PaymentHistoryPage from "./pages/PaymentHistoryPage";
+import PaymentResultPage from "./pages/PaymentResultPage";
 import BecomeInstructorPage from "./pages/BecomeInstructorPage";
 import InstructorStudentsPage from "./pages/InstructorStudentsPage";
 import MessagesPage from "./pages/MessagesPage";
@@ -48,6 +50,7 @@ export function AppRoutes() {
         {/* Khám phá và xem chi tiết khóa học */}
         <Route path="/courses" element={<DiscoveryPage />} />
         <Route path="/courses/:id" element={<CourseDetailPage />} />
+        <Route path="/courses/:id/preview/:sectionId/:lessonId" element={<LessonPreviewPage />} />
 
         {/* Các trang yêu cầu đăng nhập */}
         <Route element={<ProtectedRoute />}>
@@ -69,6 +72,9 @@ export function AppRoutes() {
           <Route path="/orders/:id" element={<OrdersPage />} />
           <Route path="/payments" element={<PaymentHistoryPage />} />
           <Route path="/payments/:id" element={<PaymentHistoryPage />} />
+          <Route path="/payment/result" element={<PaymentResultPage />} />
+          <Route path="/payment/success" element={<PaymentResultPage />} />
+          <Route path="/payment/cancel" element={<PaymentResultPage />} />
           <Route path="/my-learning" element={<MyLearningPage />} />
           <Route path="/learn/:courseId" element={<LearnCoursePage />} />
         </Route>

@@ -40,3 +40,17 @@ export const getPublicCourseById = async (req, res) => {
     return handleError(res, error);
   }
 };
+
+export const getPublicCurriculum = async (req, res) => {
+  try {
+    return res.json({ success: true, data: await discoveryService.getPublicCurriculum(req.params.id) });
+  } catch (error) { return handleError(res, error); }
+};
+
+export const getPublicLessonPreview = async (req, res) => {
+  try {
+    const { id, sectionId, lessonId } = req.params;
+    const data = await discoveryService.getPublicLessonPreview(id, sectionId, lessonId);
+    return res.set("Cache-Control", "no-store").json({ success: true, data });
+  } catch (error) { return handleError(res, error); }
+};

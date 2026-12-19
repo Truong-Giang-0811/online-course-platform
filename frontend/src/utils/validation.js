@@ -1,3 +1,5 @@
+import { getYouTubeId } from "./youtube";
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Giống backend/src/utils/password.js: ≥12 ký tự, chữ thường, chữ hoa, số, ký tự đặc biệt, ≤72 byte (giới hạn bcrypt).
@@ -48,12 +50,14 @@ export const isHttpUrl = (value) => {
 };
 
 // Giống lesson.service.js.
-export const validateLesson = ({ title, videoUrl, durationSeconds, resources }) => {
+export const validateLesson = ({ title, videoUrl, videoProvider, durationSeconds, resources }) => {
   if (!title.trim()) return "Vui lòng nhập tiêu đề bài học.";
   if (title.trim().length > 180) return "Tiêu đề bài học không được vượt quá 180 ký tự.";
   if (videoUrl.trim() && !isHttpUrl(videoUrl.trim())) return "videoUrl phải là URL http/https hợp lệ.";
   const duration = Number(durationSeconds);
   if (!Number.isSafeInteger(duration) || duration < 0) return "Thời lượng phải là số nguyên không âm.";
+  if (videoProvider === "youtube" && !getYouTubeId(videoUrl)) return "Vui lòng nhập liên kết video YouTube hợp lệ.";
+  if (getYouTubeId(videoUrl) && duration <= 0) return "Vui lòng nhập đúng thời lượng video YouTube (giây).";
   for (const [index, r] of resources.entries()) {
     if (!r.name.trim()) return `Tên tài liệu ${index + 1} không được để trống.`;
     if (!isHttpUrl(r.url.trim())) return `URL tài liệu ${index + 1} phải là URL http/https hợp lệ.`;

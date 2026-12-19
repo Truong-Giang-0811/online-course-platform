@@ -49,6 +49,7 @@ import {
 
 import Alert from "../components/Alert";
 import Curriculum from "../components/Curriculum";
+import PublicCurriculum from "../components/PublicCurriculum";
 import "./CourseDetailPage.css";
 import FavoriteHeart from "../components/FavoriteHeart";
 
@@ -825,6 +826,7 @@ export default function CourseDetailPage() {
                     )}
                   </div>
                 </div>
+                {isPublished && <PublicCurriculum key={id} courseId={id} canAccess={canAccess} />}
               </div>
             )}
           </section>

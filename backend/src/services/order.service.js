@@ -4,6 +4,7 @@ import CartWishlist from "../models/cart-wishlist.model.js";
 import Course from "../models/course.model.js";
 import Enrollment from "../models/enrollment.model.js";
 import User from "../models/user.model.js";
+import { cancelPendingOrder } from "./payment.service.js";
 
 const fail = (message, statusCode = 400) => {
   const error = new Error(message);
@@ -113,21 +114,8 @@ export const getOrderById = async (orderId, requester) => {
 };
 
 export const cancelOrder = async (orderId, userId, isAdmin = false) => {
-  if (!mongoose.isValidObjectId(orderId)) fail("Mã đơn hàng không hợp lệ.");
-  const filter = { _id: orderId, status: "pending" };
-  if (!isAdmin) filter.user = userId;
-  const order = await Order.findOneAndUpdate(
-    filter,
-    { $set: { status: "cancelled", cancelledAt: new Date() } },
-    { new: true, runValidators: true }
-  ).populate(orderPopulate);
-  if (order) return order;
-
-  const existing = await Order.findById(orderId).select("user status").lean();
-  if (!existing) fail("Không tìm thấy đơn hàng.", 404);
-  if (!isAdmin && String(existing.user) !== String(userId)) fail("Bạn không có quyền hủy đơn hàng này.", 403);
-  if (existing.status !== "pending") fail("Chỉ có thể hủy đơn hàng đang chờ thanh toán.", 409);
-  fail("Không thể hủy đơn hàng. Vui lòng thử lại.", 409);
+  const order = await cancelPendingOrder(orderId, userId, isAdmin);
+  return order.populate(orderPopulate);
 };
 
 export const getOrders = async (query = {}) => {

@@ -12,6 +12,7 @@ const PAYMENT_STATUS = {
   paid: ["Thành công", "paid"],
   failed: ["Thất bại", "failed"],
   cancelled: ["Đã hủy", "cancelled"],
+  expired: ["Hết hạn", "cancelled"],
 };
 const dateTime = (value) => value ? new Date(value).toLocaleString("vi-VN") : "—";
 const shortCode = (value) => value ? String(value) : "—";
@@ -99,11 +100,11 @@ export default function PaymentHistoryPage() {
               <div><span>Số tiền</span><strong className="payment-detail-amount">{formatPrice(payment.amount)}</strong></div>
               <div><span>Đơn vị tiền tệ</span><strong>{payment.currency || "VND"}</strong></div>
             </div>
-            {payment.status === "failed" && payment.failureReason && <div className="payment-failure-note">Lý do thất bại: {payment.failureReason}</div>}
+            {["failed", "cancelled", "expired"].includes(payment.status) && payment.failureReason && <div className="payment-failure-note">{payment.failureReason}</div>}
             {payment.order && (
               <div className="payment-order-summary">
                 <div className="payment-order-summary-heading"><strong>Đơn hàng liên quan</strong><Link to={`/orders/${payment.order._id}`}>Xem đơn hàng →</Link></div>
-                <div className="payment-order-summary-meta"><span>#{String(payment.order._id).slice(-8).toUpperCase()}</span><PaymentStatus status={payment.status} /><strong>{formatPrice(payment.order.totalAmount)}</strong></div>
+                <div className="payment-order-summary-meta"><span>#{String(payment.order._id).slice(-8).toUpperCase()}</span><PaymentStatus status={payment.order.status} /><strong>{formatPrice(payment.order.totalAmount)}</strong></div>
                 <ul>{(payment.order.items || []).map((item, index) => <li key={`${item.courseTitle}-${index}`}><span>{item.courseTitle}</span><strong>{formatPrice(item.price)}</strong></li>)}</ul>
               </div>
             )}
@@ -133,6 +134,7 @@ export default function PaymentHistoryPage() {
             <option value="paid">Thành công</option>
             <option value="failed">Thất bại</option>
             <option value="cancelled">Đã hủy</option>
+            <option value="expired">Hết hạn</option>
           </select>
         </div>
       </div>

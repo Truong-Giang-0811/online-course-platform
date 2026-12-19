@@ -3,6 +3,8 @@ import {
   getDiscoveryFilters,
   getPublicCourses,
   getPublicCourseById,
+  getPublicCurriculum,
+  getPublicLessonPreview,
 } from "../controllers/discovery.controller.js";
 
 const router = Router();
@@ -11,5 +13,7 @@ const router = Router();
 router.get("/filters", getDiscoveryFilters);
 router.get("/courses", getPublicCourses);
 router.get("/courses/:id", getPublicCourseById);
+router.get("/courses/:id/curriculum", getPublicCurriculum);
+router.get("/courses/:id/sections/:sectionId/lessons/:lessonId/preview", getPublicLessonPreview);
 
 export default router;

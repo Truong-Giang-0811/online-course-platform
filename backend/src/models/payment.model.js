@@ -32,6 +32,8 @@ const paymentSchema = new Schema(
     paymentLinkId: { type: String, trim: true, default: "" },
     // URL checkout trả về từ PayOS; chỉ backend tạo và lưu.
     checkoutUrl: { type: String, trim: true, default: "" },
+    expiresAt: { type: Date, default: null },
+    providerResolvedAt: { type: Date, default: null },
 
     // Mã giao dịch từ nhà cung cấp. Giữ providerTransactionId để tương thích
     // với thiết kế provider-agnostic hiện tại; transactionReference lưu mã
@@ -43,7 +45,7 @@ const paymentSchema = new Schema(
     currency: { type: String, trim: true, uppercase: true, default: "VND" },
     status: {
       type: String,
-      enum: ["pending", "paid", "failed", "cancelled"],
+      enum: ["pending", "paid", "failed", "cancelled", "expired"],
       default: "pending",
       index: true,
     },

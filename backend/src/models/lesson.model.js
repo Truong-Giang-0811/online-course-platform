@@ -80,6 +80,7 @@ const lessonSchema = new Schema(
     content: { type: String, trim: true, default: "" },
     resources: {type : [resourceSchema], default : [] },
     durationSeconds: { type: Number, min: 0, default: 0 },
+    videoRevision: { type: Number, min: 0, default: 0 },
     order: { type: Number, required: true, min: 0 },
     isPreview: { type: Boolean, default: false },
   },

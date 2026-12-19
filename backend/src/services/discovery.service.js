@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { Course, Category, Tag, User, InstructorProfile } from "../models/index.js";
+import { Course, Category, Tag, User, InstructorProfile, Section, Lesson } from "../models/index.js";
 
 const createError = (message, statusCode = 400) => {
   const error = new Error(message);
@@ -171,4 +171,47 @@ export const getPublicCourseById = async (courseId) => {
     throw createError("Không tìm thấy khóa học.", 404);
   }
   return course;
+};
+
+const getPreviewCourse = async (courseId) => {
+  const course = await getPublicCourseById(courseId);
+  if (course.moderationStatus !== "approved") throw createError("Khóa học chưa được duyệt để xem thử.", 404);
+  return course;
+};
+
+// The public curriculum contains titles and durations, never playback or resource URLs.
+export const getPublicCurriculum = async (courseId) => {
+  const course = await getPreviewCourse(courseId);
+  const [sections, lessons] = await Promise.all([
+    Section.find({ course: course._id }).select("_id title order").sort({ order: 1, _id: 1 }).lean(),
+    Lesson.find({ course: course._id, moderationStatus: "approved" })
+      .select("_id section title order durationSeconds isPreview").sort({ order: 1, _id: 1 }).lean(),
+  ]);
+  const bySection = new Map();
+  for (const lesson of lessons) {
+    const key = String(lesson.section);
+    const items = bySection.get(key) || [];
+    items.push({ _id: lesson._id, title: lesson.title, durationSeconds: lesson.durationSeconds, isPreview: lesson.isPreview === true });
+    bySection.set(key, items);
+  }
+  return sections.map((section) => ({ _id: section._id, title: section.title, lessons: bySection.get(String(section._id)) || [] }));
+};
+
+export const getPublicLessonPreview = async (courseId, sectionId, lessonId) => {
+  if (!isValidId(sectionId) || !isValidId(lessonId)) throw createError("ID chương hoặc bài học không hợp lệ.");
+  const course = await getPreviewCourse(courseId);
+  const section = await Section.findOne({ _id: sectionId, course: course._id }).select("_id title").lean();
+  if (!section) throw createError("Không tìm thấy chương.", 404);
+  const lesson = await Lesson.findOne({ _id: lessonId, course: course._id, section: section._id, isPreview: true, moderationStatus: "approved" })
+    .select("_id title videoUrl videoProvider durationSeconds content resources.name resources.type resources.url resources.sizeBytes").lean();
+  if (!lesson) throw createError("Bài học không được mở để xem thử.", 404);
+  return {
+    course: { _id: course._id, title: course.title },
+    section: { _id: section._id, title: section.title },
+    lesson: {
+      _id: lesson._id, title: lesson.title, videoUrl: lesson.videoUrl, videoProvider: lesson.videoProvider,
+      durationSeconds: lesson.durationSeconds, content: lesson.content,
+      resources: (lesson.resources || []).map(({ name, type, url, sizeBytes }) => ({ name, type, url, sizeBytes })),
+    },
+  };
 };

@@ -207,7 +207,7 @@ export default function InstructorStudentsPage() {
                           <div className="cgn-students-progress-label">
                             <strong>{student.progressPercentage}%</strong>
                             <span>
-                              {student.completedLessons}/{student.totalLessons} bài
+                              {student.completedLessons}/{student.totalLessons} bài video
                             </span>
                           </div>
 

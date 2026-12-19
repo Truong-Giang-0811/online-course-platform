@@ -19,6 +19,9 @@ const lessonProgressSchema = new Schema({
   lastPositionSeconds: { type: Number, default: 0, min: 0 },
   watchedRanges: { type: [watchedRangeSchema], default: [] },
   lastWatchedAt: { type: Date, default: null },
+  mediaDurationSeconds: { type: Number, min: 0, default: null },
+  videoRevision: { type: Number, min: 0, default: 0 },
+  progressRevision: { type: Number, min: 0, default: 0 },
 }, { timestamps: true, versionKey: false });
 
 lessonProgressSchema.index({ student: 1, lesson: 1 }, { unique: true });

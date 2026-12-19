@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import { Section, Lesson, LessonProgress, LessonQuestion } from "../models/index.js";
 import ResourceUpload from "../models/resource-upload.model.js";
+import { getYouTubeId } from "../utils/lesson-video.js";
 
 const fail = (message, statusCode = 400) => {
   const error = new Error(message);
@@ -80,6 +81,11 @@ const validateResources = async (resources) => {
 };
 
 const allowedFields = new Set(["title", "videoUrl", "videoProvider", "videoPublicId", "content", "resources", "durationSeconds", "isPreview"]);
+const validateYouTubeVideo = (lesson) => {
+  const youtubeId = getYouTubeId(lesson.videoUrl);
+  if (lesson.videoProvider === "youtube" && !youtubeId) fail("Vui lòng nhập liên kết video YouTube hợp lệ.");
+  if (youtubeId && !(lesson.durationSeconds > 0)) fail("Vui lòng nhập đúng thời lượng video YouTube (giây).");
+};
 const parseData = async (data, creating = false) => {
   if (!data || typeof data !== "object" || Array.isArray(data)) fail("Dữ liệu bài học không hợp lệ.");
   const keys = Object.keys(data);
@@ -166,6 +172,7 @@ export const createLesson = async (course, sectionId, data) => {
   checkEditable(course);
   const section = await findSection(course, sectionId);
   const values = await parseData(data, true);
+  validateYouTubeVideo(values);
   const nextOrder = await normalizeOrders(course._id, section._id);
   return Lesson.create({ ...values, course: course._id, section: section._id, order: nextOrder });
 };
@@ -176,8 +183,9 @@ export const updateLesson = async (course, sectionId, lessonId, data) => {
   const lesson = await findLesson(course, section, lessonId);
   const values = await parseData(data);
   lesson.set(values);
+  if (lesson.isModified(["videoUrl", "videoProvider", "durationSeconds"])) validateYouTubeVideo(lesson);
   if (lesson.isModified(["videoUrl", "videoProvider", "videoPublicId"])) {
-    lesson.set({ aiJobId: "", aiVideoPublicId: "" });
+    lesson.set({ aiJobId: "", aiVideoPublicId: "", videoRevision: (lesson.videoRevision || 0) + 1 });
   }
   if (lesson.isModified()) {
     const reset = {

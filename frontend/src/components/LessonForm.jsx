@@ -5,7 +5,8 @@ import FileUploadButton from "./FileUploadButton";
 import { ResourceContentReview } from "./LessonModeration";
 import { MAX_FILE_MB, RESOURCE_ACCEPT, RESOURCE_TYPES, formatBytes } from "../utils/constants";
 import { validateLesson } from "../utils/validation";
-import { getYouTubeEmbedUrl } from "../utils/youtube";
+import { getYouTubeEmbedUrl, getYouTubeId } from "../utils/youtube";
+import YouTubePlayer from "./YouTubePlayer";
 
 const MAX_VIDEO_MB = 100;
 const VIDEO_ACCEPT = ".mp4,.mov,.webm,.m4v,.mkv,video/mp4,video/quicktime,video/webm,video/x-m4v,video/x-matroska";
@@ -54,8 +55,12 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
   const [videoFileName, setVideoFileName] = useState("");
   const videoInputRef = useRef(null);
 
-  const update = (field) => (e) =>
-    setForm({ ...form, [field]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
+  const update = (field) => (e) => {
+    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setForm((current) => ({ ...current, [field]: value,
+      ...(field === "videoUrl" && current.videoProvider === "youtube" && getYouTubeId(current.videoUrl) !== getYouTubeId(value) ? { durationSeconds: "0" } : {}),
+    }));
+  };
 
   const embedUrl = form.videoProvider === "youtube" ? getYouTubeEmbedUrl(form.videoUrl) : null;
 
@@ -138,6 +143,7 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
             videoProvider: event.target.value,
             videoUrl: "",
             videoPublicId: "",
+            durationSeconds: "0",
           }))}>
             <option value="cloudinary">Upload video lên Cloudinary</option>
             <option value="youtube">Link YouTube</option>
@@ -173,7 +179,12 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
         </label>
       )}
       {embedUrl ? (
-        <iframe className="video-preview" src={embedUrl} title="Xem trước video YouTube" allow="accelerometer; encrypted-media; picture-in-picture" allowFullScreen />
+        <div className="lesson-youtube-preview">
+          <YouTubePlayer key={embedUrl} videoUrl={form.videoUrl} title="Xem trước video YouTube" onDuration={(seconds) => {
+            setForm((current) => ({ ...current, durationSeconds: String(Math.round(seconds)) }));
+          }} />
+          <p className="muted small">Phát video để tự động lấy thời lượng, hoặc nhập đúng thời lượng bằng giây.</p>
+        </div>
       ) : form.videoProvider === "cloudinary" && form.videoUrl ? (
         <video className="video-preview" src={form.videoUrl} controls preload="metadata" />
       ) : null}
@@ -183,7 +194,7 @@ export default function LessonForm({ lesson, onSubmit, onCancel }) {
       </label>
       <label className="checkbox">
         <input type="checkbox" checked={form.isPreview} onChange={update("isPreview")} />
-        Cho phép xem trước (preview)
+        Cho phép khách xem thử bài học sau khi khóa học được duyệt
       </label>
 
       <fieldset>

@@ -1,7 +1,8 @@
 import mongoose from "mongoose";
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import Order from "../models/order.model.js";
 import Payment from "../models/payment.model.js";
+import Enrollment from "../models/enrollment.model.js";
 import { getPayOSClient, getPayOSRedirectUrls } from "../integrations/payos/payos.client.js";
 
 const fail = (message, statusCode = 400) => {
@@ -10,16 +11,55 @@ const fail = (message, statusCode = 400) => {
   throw error;
 };
 
+const LINK_TTL_MS = 15 * 60 * 1000;
+const LOCK_TTL_MS = 5 * 60 * 1000;
+const PAYOS_OPTIONS = { timeout: 15000, maxRetries: 0 };
+
+// Serialize checkout and cancellation for the same order, including across processes.
+const withPaymentOperation = async (filter, action, skipBusy = false) => {
+  const token = randomUUID();
+  const now = new Date();
+  const order = await Order.findOneAndUpdate({
+    ...filter,
+    $or: [{ paymentOperationUntil: null }, { paymentOperationUntil: { $lte: now } }],
+  }, { $set: {
+    paymentOperationToken: token,
+    paymentOperationUntil: new Date(now.getTime() + LOCK_TTL_MS),
+  } }, { returnDocument: "after", timestamps: false }).lean();
+
+  if (!order) {
+    if (!await Order.exists(filter)) fail("Không tìm thấy đơn hàng.", 404);
+    if (skipBusy) return null;
+    fail("Đơn hàng đang được xử lý. Vui lòng thử lại sau ít giây.", 409);
+  }
+
+  const renew = async () => {
+    const result = await Order.updateOne({ _id: order._id, paymentOperationToken: token }, {
+      $set: { paymentOperationUntil: new Date(Date.now() + LOCK_TTL_MS) },
+    }, { timestamps: false });
+    if (!result.matchedCount) fail("Đơn hàng đang được xử lý bởi yêu cầu khác.", 409);
+  };
+
+  try {
+    return await action(order, renew);
+  } finally {
+    await Order.updateOne({ _id: order._id, paymentOperationToken: token }, {
+      $set: { paymentOperationToken: null, paymentOperationUntil: null },
+    }, { timestamps: false });
+  }
+};
+
 const toPublicPayment = (payment) => ({
   id: payment._id,
   orderId: payment.order,
   provider: payment.provider,
   orderCode: payment.orderCode,
   paymentLinkId: payment.paymentLinkId,
-  checkoutUrl: payment.checkoutUrl,
+  checkoutUrl: payment.status === "pending" ? payment.checkoutUrl : "",
   amount: payment.amount,
   currency: payment.currency,
   status: payment.status,
+  expiresAt: payment.expiresAt,
   createdAt: payment.createdAt,
 });
 
@@ -37,6 +77,7 @@ const createPendingPayment = async ({ order, userId }) => {
         amount: order.totalAmount,
         currency: order.currency || "VND",
         status: "pending",
+        expiresAt: new Date(Date.now() + LINK_TTL_MS),
       });
     } catch (error) {
       if (error?.code === 11000 && attempt < 4) continue;
@@ -44,6 +85,161 @@ const createPendingPayment = async ({ order, userId }) => {
     }
   }
   fail("Không thể tạo mã thanh toán duy nhất. Vui lòng thử lại.", 503);
+};
+
+const expiryFor = (payment) => payment.expiresAt
+  ? new Date(payment.expiresAt).getTime()
+  : Number(payment.rawResponse?.expiredAt) > 0
+    ? Number(payment.rawResponse.expiredAt) * 1000
+    : new Date(payment.createdAt).getTime() + LINK_TTL_MS;
+
+const completeEnrollment = async (order) => {
+  if (order.enrollmentsGrantedAt) return;
+  // Existing paid orders may already have enrollments which an admin later revoked.
+  const courses = [...new Set(order.items.map((item) => String(item.course)))];
+  const legacyPaidOrder = !Object.hasOwn(order, "enrollmentsGrantedAt");
+  const alreadyGranted = legacyPaidOrder && await Enrollment.countDocuments({ student: order.user, course: { $in: courses } }) === courses.length;
+  if (!alreadyGranted) {
+    const { grantEnrollmentsForPaidOrder } = await import("./enrollment.service.js");
+    await grantEnrollmentsForPaidOrder(order._id);
+  }
+  await Order.updateOne({ _id: order._id, status: "paid", enrollmentsGrantedAt: null }, {
+    $set: { enrollmentsGrantedAt: new Date() },
+  });
+};
+
+const settlePayment = async (payment, order, reference, rawResponse, paymentLinkId) => {
+  if (Number(order.totalAmount) !== Number(payment.amount) || (order.currency || "VND") !== "VND") {
+    fail("Thông tin số tiền hoặc đơn vị tiền tệ không khớp với Order.", 409);
+  }
+  const paidAt = new Date();
+  const updated = await Payment.findOneAndUpdate({ _id: payment._id, status: { $ne: "paid" } }, {
+    $set: {
+      status: "paid", paidAt, transactionReference: reference, providerTransactionId: reference,
+      failureReason: "", rawResponse, providerResolvedAt: paidAt,
+      ...(paymentLinkId ? { paymentLinkId } : {}),
+    },
+  }, { returnDocument: "after" });
+  const confirmed = updated || await Payment.findById(payment._id);
+  if (!confirmed || (confirmed.providerTransactionId && confirmed.providerTransactionId !== reference)) {
+    fail("Payment đã gắn với mã giao dịch PayOS khác.", 409);
+  }
+
+  // A verified receipt remains valid even if an older client cancelled the local order.
+  await Order.updateOne({ _id: order._id, status: { $ne: "paid" } }, {
+    $set: { status: "paid", paidAt: confirmed.paidAt || paidAt, cancelledAt: null, enrollmentsGrantedAt: null },
+  });
+  const paidOrder = await Order.findById(order._id).lean();
+  await completeEnrollment(paidOrder);
+  return { payment: confirmed, duplicate: !updated };
+};
+
+const validateProviderLink = (payment, link) => {
+  if (!link || Number(link.orderCode) !== payment.orderCode || Number(link.amount) !== payment.amount ||
+      !link.id || (payment.paymentLinkId && link.id !== payment.paymentLinkId) ||
+      !Number.isSafeInteger(link.amountPaid) || link.amountPaid < 0) {
+    fail("Thông tin giao dịch từ PayOS không khớp với đơn hàng.", 502);
+  }
+};
+
+const confirmProviderPayment = async (payment, order, link) => {
+  const reference = Array.isArray(link.transactions) && link.transactions.find((item) => item.reference)?.reference;
+  if (link.amountPaid < payment.amount || link.amountRemaining !== 0 || !reference) {
+    fail("PayOS chưa cung cấp đủ thông tin xác nhận thanh toán.", 409);
+  }
+  return (await settlePayment(payment, order, reference, link, link.id)).payment;
+};
+
+const completeRecordedPayment = async (payment, order) => (await settlePayment(
+  payment, order, payment.providerTransactionId || payment.transactionReference,
+  payment.rawResponse, payment.paymentLinkId,
+)).payment;
+
+const closePayment = async (payment, status, reason, link) => {
+  await Payment.updateOne({ _id: payment._id, status: { $ne: "paid" } }, {
+    $set: { status, failureReason: reason, providerResolvedAt: new Date(),
+      ...(link ? { rawResponse: link, paymentLinkId: link.id } : {}) },
+  });
+};
+
+// Check open attempts against the signed PayOS API before replacing or cancelling them.
+// A legacy failed attempt may have been created remotely before its response was lost.
+const reconcilePayments = async (order, mode, renew) => {
+  const attempts = await Payment.find({ order: order._id, provider: "payos", $or: [
+    { status: "paid" }, { status: "pending" }, { status: "failed", providerResolvedAt: null },
+  ] }).sort({ createdAt: -1 });
+
+  const recordedPaid = attempts.find((payment) => payment.status === "paid");
+  if (recordedPaid) {
+    return { paid: await completeRecordedPayment(recordedPaid, order) };
+  }
+  if (!attempts.length) return {};
+
+  const payOS = getPayOSClient();
+  let reusable = null;
+  for (const payment of attempts) {
+    await renew();
+    let link;
+    try {
+      link = await payOS.paymentRequests.get(payment.orderCode, PAYOS_OPTIONS);
+    } catch (error) {
+      // If creation was interrupted, retry the same orderCode instead of creating another link.
+      if (mode === "checkout" && !payment.checkoutUrl && !payment.paymentLinkId && attempts.length === 1) {
+        return { unconfirmed: payment };
+      }
+      if (error.status === 404 && !payment.paymentLinkId && !payment.checkoutUrl &&
+          Date.now() - new Date(payment.updatedAt || payment.createdAt).getTime() >= 120000) {
+        await closePayment(payment, "failed", "PayOS không tìm thấy liên kết thanh toán.");
+        continue;
+      }
+      fail("Chưa thể xác minh giao dịch trước đó với PayOS. Vui lòng thử lại sau.", 502);
+    }
+    validateProviderLink(payment, link);
+    if (link.status === "PAID") return { paid: await confirmProviderPayment(payment, order, link) };
+
+    if (link.amountPaid > 0 || ["UNDERPAID", "PROCESSING"].includes(link.status)) {
+      if (mode === "status") continue;
+      fail("PayOS đang xử lý giao dịch hoặc đã ghi nhận một phần tiền. Vui lòng kiểm tra lại trạng thái trước khi thanh toán hoặc hủy.", 409);
+    }
+
+    const expired = expiryFor(payment) <= Date.now();
+    if (mode !== "status" && link.status === "PENDING" &&
+        (mode === "cancel" || expired || !payment.checkoutUrl || reusable)) {
+      await renew();
+      try {
+        link = await payOS.paymentRequests.cancel(payment.orderCode, "Huy lien ket thanh toan", PAYOS_OPTIONS);
+      } catch {
+        // Payment may have completed while the cancellation was being requested.
+        try {
+          link = await payOS.paymentRequests.get(payment.orderCode, PAYOS_OPTIONS);
+        } catch {
+          fail("Chưa thể xác nhận hủy liên kết PayOS. Vui lòng thử lại sau.", 502);
+        }
+      }
+      validateProviderLink(payment, link);
+      if (link.status === "PAID") return { paid: await confirmProviderPayment(payment, order, link) };
+      if (link.amountPaid > 0 || !["CANCELLED", "EXPIRED", "FAILED"].includes(link.status)) {
+        fail("Liên kết PayOS chưa được đóng. Vui lòng thử lại sau.", 409);
+      }
+    }
+
+    if (link.status === "EXPIRED" || (link.status === "CANCELLED" && expired)) {
+      await closePayment(payment, "expired", "Liên kết thanh toán đã hết hạn.", link);
+    } else if (link.status === "CANCELLED" || link.status === "FAILED") {
+      await closePayment(payment, link.status === "CANCELLED" ? "cancelled" : "failed", "Liên kết thanh toán đã kết thúc.", link);
+    } else if (link.status === "PENDING") {
+      const current = await Payment.findOneAndUpdate({ _id: payment._id, status: { $ne: "paid" } }, {
+        $set: { status: "pending", paymentLinkId: link.id, failureReason: "" },
+      }, { returnDocument: "after" });
+      if (!current) return { paid: await completeRecordedPayment(await Payment.findById(payment._id), order) };
+      if (mode === "checkout") reusable = current;
+    } else {
+      fail("Chưa xác định được trạng thái giao dịch PayOS.", 502);
+    }
+  }
+  const concurrentlyPaid = await Payment.findOne({ order: order._id, provider: "payos", status: "paid" });
+  if (concurrentlyPaid) return { paid: await completeRecordedPayment(concurrentlyPaid, order) };
+  return { reusable };
 };
 
 /**
@@ -54,34 +250,37 @@ const createPendingPayment = async ({ order, userId }) => {
 export const createPaymentLinkForOrder = async (orderId, userId) => {
   if (!mongoose.isValidObjectId(orderId)) fail("Mã đơn hàng không hợp lệ.");
 
-  const order = await Order.findOne({ _id: orderId, user: userId }).lean();
-  if (!order) fail("Không tìm thấy đơn hàng.", 404);
-  if (order.status === "paid") fail("Đơn hàng đã được thanh toán.", 409);
-  if (order.status !== "pending") fail("Chỉ có thể thanh toán đơn hàng đang chờ thanh toán.", 409);
-
-  const existingPayment = await Payment.findOne({
-    order: order._id,
-    provider: "payos",
-    status: "pending",
-  }).sort({ createdAt: -1 });
-
-  // Retry request sau khi API đã tạo link thành công: trả lại link cũ,
-  // tránh tạo nhiều payment link cho cùng một lần checkout.
-  if (existingPayment?.checkoutUrl) return toPublicPayment(existingPayment);
-
-  // Một request khác có thể đang gọi PayOS. Không tạo request song song.
-  if (existingPayment && !existingPayment.checkoutUrl) {
-    const pendingAge = Date.now() - new Date(existingPayment.createdAt).getTime();
-    if (pendingAge < 2 * 60 * 1000) {
-      fail("Yêu cầu thanh toán đang được xử lý. Vui lòng thử lại sau ít phút.", 409);
+  return withPaymentOperation({ _id: orderId, user: userId }, async (order, renew) => {
+    if (order.status === "paid") {
+      await completeEnrollment(order);
+      return { orderId: order._id, status: "paid" };
     }
-    // Khôi phục trường hợp tiến trình backend bị dừng giữa lúc tạo Payment
-    // và nhận kết quả từ PayOS, khiến bản ghi pending không có checkoutUrl.
-    existingPayment.status = "failed";
-    existingPayment.failureReason = "Payment link creation timed out before a checkout URL was saved.";
-    await existingPayment.save();
-  }
+    if (order.status !== "pending") fail("Chỉ có thể thanh toán đơn hàng đang chờ thanh toán.", 409);
 
+    const existing = await reconcilePayments(order, "checkout", renew);
+    if (existing.paid) return toPublicPayment(existing.paid);
+    const existingEnrollment = await Enrollment.exists({
+      student: order.user, course: { $in: order.items.map((item) => item.course) },
+    });
+    if (existingEnrollment) {
+      if (existing.reusable || existing.unconfirmed) {
+        const result = await reconcilePayments(order, "cancel", renew);
+        if (result.paid) return toPublicPayment(result.paid);
+      }
+      fail("Bạn đã có đăng ký học cho một hoặc nhiều khóa trong đơn hàng. Vui lòng kiểm tra lại trước khi thanh toán.", 409);
+    }
+    if (existing.reusable) return toPublicPayment(existing.reusable);
+    const currentOrder = await Order.findById(order._id).lean();
+    if (currentOrder?.status === "paid") {
+      await completeEnrollment(currentOrder);
+      return { orderId: order._id, status: "paid" };
+    }
+    if (currentOrder?.status !== "pending") fail("Đơn hàng không còn chờ thanh toán.", 409);
+    return createCheckout(order, existing.unconfirmed, renew);
+  });
+};
+
+const createCheckout = async (order, unconfirmed, renew) => {
   const amount = Number(order.totalAmount);
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     fail("Tổng tiền đơn hàng không hợp lệ để thanh toán qua PayOS.", 409);
@@ -104,11 +303,26 @@ export const createPaymentLinkForOrder = async (orderId, userId) => {
     fail("Dữ liệu sản phẩm hoặc tổng tiền trong đơn hàng không hợp lệ.", 409);
   }
 
-  const payment = await createPendingPayment({ order, userId });
+  const payOS = getPayOSClient();
+  const { returnUrl: baseReturnUrl, cancelUrl: baseCancelUrl } = getPayOSRedirectUrls();
+  await renew();
+  const payment = unconfirmed || await createPendingPayment({ order, userId: order.user });
+  const expiredAt = Math.floor((Date.now() + LINK_TTL_MS) / 1000);
+  const prepared = await Payment.updateOne({ _id: payment._id, status: { $ne: "paid" } }, {
+    $set: { status: "pending", expiresAt: new Date(expiredAt * 1000), providerResolvedAt: null },
+  });
+  if (!prepared.matchedCount) {
+    return toPublicPayment(await completeRecordedPayment(await Payment.findById(payment._id), order));
+  }
+  const current = await Order.findById(order._id).lean();
+  if (current.status === "paid") {
+    // A new local attempt has not been sent to PayOS yet.
+    if (!unconfirmed) await closePayment(payment, "cancelled", "Đơn hàng đã được thanh toán.");
+    await completeEnrollment(current);
+    return { orderId: order._id, status: "paid" };
+  }
 
   try {
-    const payOS = getPayOSClient();
-    const { returnUrl: baseReturnUrl, cancelUrl: baseCancelUrl } = getPayOSRedirectUrls();
     // Gắn orderId vào URL điều hướng để frontend có thể truy vấn trạng thái
     // đơn hàng từ backend sau khi PayOS redirect về OrbitLearn.
     const returnUrl = new URL(baseReturnUrl);
@@ -125,23 +339,33 @@ export const createPaymentLinkForOrder = async (orderId, userId) => {
       items,
       cancelUrl: cancelUrl.toString(),
       returnUrl: returnUrl.toString(),
-      expiredAt: Math.floor(Date.now() / 1000) + 15 * 60,
-    });
+      expiredAt,
+    }, PAYOS_OPTIONS);
 
-    if (!paymentLink?.checkoutUrl || !paymentLink?.paymentLinkId) {
-      throw new Error("PayOS không trả về checkoutUrl hoặc paymentLinkId hợp lệ.");
+    if (!paymentLink?.checkoutUrl || !paymentLink?.paymentLinkId ||
+        Number(paymentLink.orderCode) !== payment.orderCode || Number(paymentLink.amount) !== amount ||
+        paymentLink.status !== "PENDING") {
+      throw new Error("PayOS không trả về liên kết thanh toán hợp lệ.");
     }
 
-    payment.paymentLinkId = String(paymentLink.paymentLinkId);
-    payment.checkoutUrl = String(paymentLink.checkoutUrl);
-    payment.rawResponse = paymentLink;
-    await payment.save();
-
-    return toPublicPayment(payment);
+    const saved = await Payment.findOneAndUpdate({ _id: payment._id, status: "pending" }, {
+      $set: {
+        paymentLinkId: String(paymentLink.paymentLinkId), checkoutUrl: String(paymentLink.checkoutUrl),
+        rawResponse: paymentLink, failureReason: "",
+      },
+    }, { returnDocument: "after" });
+    const latestOrder = await Order.findById(order._id).lean();
+    if (latestOrder?.status === "paid") {
+      await completeEnrollment(latestOrder);
+      return { orderId: order._id, status: "paid" };
+    }
+    if (!saved) fail("Trạng thái thanh toán đã thay đổi. Vui lòng kiểm tra lại đơn hàng.", 409);
+    return toPublicPayment(saved);
   } catch (error) {
-    payment.status = "failed";
-    payment.failureReason = String(error?.message || "PayOS create payment link failed").slice(0, 2000);
-    await payment.save().catch((saveError) => {
+    // The provider may have created the link even when the response was lost.
+    await Payment.updateOne({ _id: payment._id, status: "pending" }, {
+      $set: { failureReason: "Chưa nhận được xác nhận tạo liên kết PayOS. Vui lòng thử lại." },
+    }).catch((saveError) => {
       console.error("Không thể cập nhật trạng thái Payment sau lỗi PayOS:", saveError.message);
     });
 
@@ -150,25 +374,49 @@ export const createPaymentLinkForOrder = async (orderId, userId) => {
   }
 };
 
+export const cancelPendingOrder = async (orderId, userId, isAdmin = false) => {
+  if (!mongoose.isValidObjectId(orderId)) fail("Mã đơn hàng không hợp lệ.");
+  const existing = await Order.findById(orderId).select("user status").lean();
+  if (!existing) fail("Không tìm thấy đơn hàng.", 404);
+  if (!isAdmin && String(existing.user) !== String(userId)) fail("Bạn không có quyền hủy đơn hàng này.", 403);
+  return withPaymentOperation({ _id: orderId }, async (order, renew) => {
+    if (order.status !== "pending") fail("Chỉ có thể hủy đơn hàng đang chờ thanh toán.", 409);
+    const result = await reconcilePayments(order, "cancel", renew);
+    if (result.paid) fail("Đơn hàng đã được thanh toán và không thể hủy.", 409);
+    await renew();
+    const cancelled = await Order.findOneAndUpdate({ _id: orderId, status: "pending" }, {
+      $set: { status: "cancelled", cancelledAt: new Date() },
+    }, { returnDocument: "after", runValidators: true });
+    if (!cancelled) fail("Trạng thái đơn hàng đã thay đổi. Vui lòng tải lại.", 409);
+    return cancelled;
+  });
+};
+
 
 /**
  * Trả trạng thái Order và lần Payment gần nhất cho chủ đơn hàng.
- * Dùng cho trang kết quả thanh toán; không thay thế xác minh Webhook.
+ * Dùng cho trang kết quả thanh toán; đối chiếu PayOS nếu webhook chưa tới.
  */
 export const getPaymentStatusForOrder = async (orderId, userId) => {
   if (!mongoose.isValidObjectId(orderId)) fail("Mã đơn hàng không hợp lệ.");
 
-  const order = await Order.findOne({ _id: orderId, user: userId })
-    .select("_id status totalAmount currency paidAt cancelledAt createdAt")
+  const filter = { _id: orderId, user: userId };
+  await withPaymentOperation(filter, async (order, renew) => {
+    if (order.status === "pending") await reconcilePayments(order, "status", renew);
+  }, true);
+
+  const order = await Order.findOne(filter)
     .lean();
   if (!order) fail("Không tìm thấy đơn hàng.", 404);
+  if (order.status === "paid") await completeEnrollment(order);
 
-  const payment = await Payment.findOne({ order: order._id, provider: "payos" })
+  const payment = await Payment.findOne({ order: order._id, provider: "payos", ...(order.status === "paid" ? { status: "paid" } : {}) })
     .sort({ createdAt: -1 })
-    .select("_id orderCode paymentLinkId amount currency status paidAt failureReason createdAt")
+    .select("_id orderCode paymentLinkId amount currency status paidAt failureReason createdAt expiresAt")
     .lean();
 
-  return { order, payment };
+  const { _id, status, totalAmount, currency, paidAt, cancelledAt, createdAt } = order;
+  return { order: { _id, status, totalAmount, currency, paidAt, cancelledAt, createdAt }, payment };
 };
 
 /**
@@ -210,49 +458,35 @@ export const handlePayOSWebhook = async (webhookData) => {
       orderCode,
     };
   }
-  if (Number(payment.amount) !== amount) {
-    fail("Số tiền webhook không khớp với Payment.", 409);
-  }
   if (payment.paymentLinkId && paymentLinkId && payment.paymentLinkId !== paymentLinkId) {
     fail("paymentLinkId webhook không khớp với Payment.", 409);
   }
 
   const order = await Order.findById(payment.order);
   if (!order) fail("Không tìm thấy Order của Payment.", 404);
-  if (Number(order.totalAmount) !== amount || (order.currency || "VND") !== "VND") {
+  if (Number(order.totalAmount) !== Number(payment.amount) || (order.currency || "VND") !== "VND") {
     fail("Thông tin số tiền hoặc đơn vị tiền tệ không khớp với Order.", 409);
   }
 
-  const wasAlreadyPaid = payment.status === "paid";
-  if (!wasAlreadyPaid) {
-    payment.status = "paid";
-    payment.paidAt = payment.paidAt || new Date();
-    payment.transactionReference = reference;
-    payment.providerTransactionId = reference;
-    payment.failureReason = "";
-    payment.rawResponse = webhookData;
-    await payment.save();
-  } else if (payment.providerTransactionId && payment.providerTransactionId !== reference) {
-    fail("Payment đã gắn với mã giao dịch PayOS khác.", 409);
+  // Individual bank transfers can be smaller than the order total. Only a signed
+  // provider response confirming the full order amount can complete such a payment.
+  if (amount !== Number(payment.amount)) {
+    const link = await getPayOSClient().paymentRequests.get(payment.orderCode, PAYOS_OPTIONS);
+    validateProviderLink(payment, link);
+    if (link.status !== "PAID") return { processed: false, reason: "payment_not_fully_paid" };
+    const confirmed = await confirmProviderPayment(payment, order, link);
+    return { processed: true, duplicate: payment.status === "paid", paymentId: confirmed._id,
+      orderId: order._id, enrollmentCount: order.items.length };
   }
 
-  if (order.status !== "paid") {
-    order.status = "paid";
-    order.paidAt = order.paidAt || payment.paidAt || new Date();
-    order.cancelledAt = null;
-    await order.save();
-  }
-
-  // Import động tránh phụ thuộc vòng giữa payment và enrollment services.
-  const { grantEnrollmentsForPaidOrder } = await import("./enrollment.service.js");
-  const enrollments = await grantEnrollmentsForPaidOrder(order._id);
+  const result = await settlePayment(payment, order, reference, webhookData, paymentLinkId);
 
   return {
     processed: true,
-    duplicate: wasAlreadyPaid,
+    duplicate: result.duplicate,
     paymentId: payment._id,
     orderId: order._id,
-    enrollmentCount: enrollments.length,
+    enrollmentCount: order.items.length,
   };
 };
 
@@ -267,7 +501,7 @@ const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const studentPaymentFields = [
   "_id", "order", "user", "provider", "orderCode", "paymentLinkId",
   "providerTransactionId", "transactionReference", "amount", "currency",
-  "status", "paidAt", "failureReason", "createdAt", "updatedAt",
+  "status", "paidAt", "failureReason", "createdAt", "updatedAt", "expiresAt",
 ].join(" ");
 
 const studentOrderPopulate = {
@@ -281,7 +515,7 @@ export const getMyPaymentHistory = async (userId, query = {}) => {
   const limit = toPage(query.limit, 10, 50);
   const filter = { user: userId };
 
-  if (["pending", "paid", "failed", "cancelled"].includes(query.status)) {
+  if (["pending", "paid", "failed", "cancelled", "expired"].includes(query.status)) {
     filter.status = query.status;
   }
 

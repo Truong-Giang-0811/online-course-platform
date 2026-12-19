@@ -48,13 +48,14 @@ export default function LoginPage() {
   const [twoFactorToken, setTwoFactorToken] = useState("");
   const [twoFactorCode, setTwoFactorCode] = useState("");
 
+  const destination = location.state?.from || "/dashboard";
   if (user) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={destination} replace />;
   }
 
   const goToApp = () =>
     navigate(
-      location.state?.from?.pathname || "/dashboard",
+      destination,
       { replace: true }
     );
 
