@@ -73,12 +73,47 @@ export default function AuthProvider({ children }) {
   // Chung cho Student, Instructor, Admin
   // ==========================================================
 
+  // Tài khoản bật 2FA: chưa có token, trả về { twoFactorRequired, twoFactorToken } để trang đăng nhập hỏi mã.
+  const finishLogin = useCallback(
+    (res) =>
+      res.data.twoFactorRequired
+        ? res.data
+        : handleLoginResult(res),
+    [handleLoginResult]
+  );
+
   const login = useCallback(
-    (email, password) =>
+    (email, password, captchaToken) =>
       authApi
-        .login({ email, password })
+        .login({ email, password, captchaToken })
+        .then(finishLogin),
+    [finishLogin]
+  );
+
+  const loginWithGoogle = useCallback(
+    (credential) =>
+      authApi
+        .google({ credential })
+        .then(finishLogin),
+    [finishLogin]
+  );
+
+  const verifyTwoFactor = useCallback(
+    (twoFactorToken, code) =>
+      authApi
+        .verifyTwoFactor({ twoFactorToken, code })
         .then(handleLoginResult),
     [handleLoginResult]
+  );
+
+  // Tải lại thông tin người dùng (ví dụ sau khi bật/tắt 2FA).
+  const reloadUser = useCallback(
+    () =>
+      authApi.me().then((res) => {
+        setUser(res.data.user);
+        return res.data.user;
+      }),
+    []
   );
 
   // ==========================================================
@@ -87,11 +122,12 @@ export default function AuthProvider({ children }) {
   // ==========================================================
 
   const register = useCallback(
-    async (fullName, email, password) => {
+    async (fullName, email, password, captchaToken) => {
       const result = await authApi.register({
         fullName,
         email,
         password,
+        captchaToken,
       });
 
       return result.data.user;
@@ -147,6 +183,9 @@ export default function AuthProvider({ children }) {
       user,
       loading,
       login,
+      loginWithGoogle,
+      verifyTwoFactor,
+      reloadUser,
       register,
       registerInstructor,
       logout,
@@ -156,6 +195,9 @@ export default function AuthProvider({ children }) {
       user,
       loading,
       login,
+      loginWithGoogle,
+      verifyTwoFactor,
+      reloadUser,
       register,
       registerInstructor,
       logout,

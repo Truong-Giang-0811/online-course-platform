@@ -6,6 +6,8 @@ import { GraduationCap } from "lucide-react";
 import { useAuth } from "../context/auth-context";
 import { ROLE_LABELS } from "../utils/constants";
 import "./WorkspaceTheme.css";
+import { useChat } from "../context/chat-context";
+import { MessageCircle } from "lucide-react";
 
 // ============================================================
 // MENU THEO VAI TRÒ
@@ -28,7 +30,7 @@ const menuByRole = {
     { to: "/dashboard", label: "Tổng quan", icon: "▦" },
     { to: "/my-courses", label: "Khóa học của tôi", icon: "▤" },
     { to: "/courses/new", label: "Tạo khóa học", icon: "+" },
-    { to: "/messages", label: "Tin nhắn", icon: "💬" },
+    { to: "/messages", label: "Tin nhắn", icon: <MessageCircle size={18} /> },
     { to: "/profile", label: "Tài khoản", icon: "◉" },
   ],
 
@@ -36,7 +38,7 @@ const menuByRole = {
     { to: "/dashboard", label: "Tổng quan", icon: "▦" },
     { to: "/courses", label: "Khám phá khóa học", icon: "▤" },
     { to: "/my-learning", label: "Khóa học của tôi", icon: "▣" },
-    { to: "/messages", label: "Tin nhắn", icon: "💬" },
+    { to: "/messages", label: "Tin nhắn", icon: <MessageCircle size={18} /> },
     { to: "/cart", label: "Giỏ hàng", icon: "🛒" },
     { to: "/wishlist", label: "Yêu thích", icon: "♡" },
     { to: "/orders", label: "Lịch sử mua hàng", icon: "▤" },
@@ -75,6 +77,7 @@ const getPageTitle = (pathname, menu) => {
 
 export default function Layout() {
   const { user, logout } = useAuth();
+  const { unreadCount } = useChat();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -181,6 +184,12 @@ export default function Layout() {
             >
               <span className="sidebar-icon">{item.icon}</span>
               <span>{item.label}</span>
+
+              {item.to === "/messages" && unreadCount > 0 && (
+                <span className="sidebar-message-badge" title={`${unreadCount} tin nhắn chưa đọc`}>
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>

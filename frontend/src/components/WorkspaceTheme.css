@@ -894,3 +894,32 @@ textarea:focus {
     transform: none;
   }
 }
+/* MESSAGE NOTIFICATION BADGE */
+
+.sidebar-message-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 21px;
+  height: 21px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 12px;
+  background: #e65353;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-link.active .sidebar-message-badge {
+  background: #ffffff;
+  color: #23805c;
+}
+
+.sidebar-icon svg {
+  display: block;
+  flex-shrink: 0;
+}

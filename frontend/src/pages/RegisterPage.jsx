@@ -20,8 +20,10 @@ import {
 } from "lucide-react";
 import { getErrorMessage } from "../api/client";
 import Alert from "../components/Alert";
+import Turnstile from "../components/Turnstile";
+import { captchaEnabled } from "../utils/captcha";
 import { useAuth } from "../context/auth-context";
-import { validateRegister } from "../utils/validation";
+import { PASSWORD_RULES, validateRegister } from "../utils/validation";
 import "./AuthPages.css";
 
 const registerPhoto =
@@ -42,6 +44,8 @@ export default function RegisterPage() {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
@@ -65,41 +69,43 @@ export default function RegisterPage() {
       return;
     }
 
+    if (captchaEnabled && !captchaToken) {
+      setError("Vui lòng xác nhận CAPTCHA.");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
 
     try {
-        await register(
+      await register(
         form.fullName.trim(),
         form.email.trim(),
-        form.password
+        form.password,
+        captchaToken
       );
 
-      window.alert(
-        "Đăng ký tài khoản học viên thành công! Vui lòng đăng nhập để tiếp tục."
-      );
-
-      navigate("/login", { replace: true });
+      // Tài khoản mới phải nhập mã OTP gửi qua email trước khi đăng nhập.
+      navigate("/verify-email", {
+        replace: true,
+        state: { email: form.email.trim() },
+      });
     } catch (err) {
       setError(
         getErrorMessage(err, "Đăng ký thất bại.")
       );
+      setCaptchaToken("");
+      setCaptchaKey((key) => key + 1);
     } finally {
       setSubmitting(false);
     }
   };
 
   const rules = [
-    {
-      text: "Ít nhất 8 ký tự",
-      valid: form.password.length >= 8,
-    },
-    {
-      text: "Tối đa 72 ký tự",
-      valid:
-        form.password.length > 0 &&
-        form.password.length <= 72,
-    },
+    ...PASSWORD_RULES.map((rule) => ({
+      text: rule.text,
+      valid: rule.test(form.password),
+    })),
     {
       text: "Xác nhận trùng khớp",
       valid:
@@ -300,6 +306,11 @@ export default function RegisterPage() {
                   </span>
                 ))}
               </div>
+
+              <Turnstile
+                key={captchaKey}
+                onToken={setCaptchaToken}
+              />
 
               <button
                 type="submit"

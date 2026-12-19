@@ -92,3 +92,90 @@ const videoDiskUploader = multer({
 }).single("file");
 
 export const uploadVideo = handleMulter(videoDiskUploader, MAX_VIDEO_SIZE);
+
+// ============================================================
+// CHAT ATTACHMENTS
+// ============================================================
+
+export const MAX_CHAT_FILE_SIZE = 10 * 1024 * 1024;
+export const MAX_CHAT_FILES = 5;
+export const MAX_CHAT_TOTAL_SIZE = 20 * 1024 * 1024;
+
+export const CHAT_FILE_TYPES = {
+  ".jpg": ["image/jpeg"],
+  ".jpeg": ["image/jpeg"],
+  ".png": ["image/png"],
+  ".webp": ["image/webp"],
+  ".pdf": ["application/pdf"],
+  ".doc": ["application/msword"],
+  ".docx": ["application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+  ".ppt": ["application/vnd.ms-powerpoint"],
+  ".pptx": ["application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+  ".xls": ["application/vnd.ms-excel"],
+  ".xlsx": ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+};
+
+const chatFileFilter = (req, file, cb) => {
+  const extension = path.extname(file.originalname || "").toLowerCase();
+  const allowedTypes = CHAT_FILE_TYPES[extension];
+
+  if (!allowedTypes || !allowedTypes.includes(file.mimetype)) {
+    return cb(createError("Định dạng file đính kèm không được hỗ trợ."));
+  }
+
+  return cb(null, true);
+};
+
+const chatUploader = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: chatFileFilter,
+  limits: {
+    fileSize: MAX_CHAT_FILE_SIZE,
+    files: MAX_CHAT_FILES,
+    fields: 1,
+    fieldSize: 32 * 1024,
+    parts: MAX_CHAT_FILES + 1,
+  },
+}).array("files", MAX_CHAT_FILES);
+
+export const uploadChatAttachments = (req, res, next) => {
+  // Tin nhắn văn bản vẫn sử dụng JSON như trước.
+  if (!req.is("multipart/form-data")) {
+    return next();
+  }
+
+  chatUploader(req, res, (error) => {
+    if (error) {
+      if (error.code === "LIMIT_FILE_SIZE") {
+        return res.status(413).json({
+          success: false,
+          message: "Mỗi file không được vượt quá 10 MB.",
+        });
+      }
+
+      if (error.code === "LIMIT_FILE_COUNT") {
+        return res.status(400).json({
+          success: false,
+          message: "Chỉ được gửi tối đa 5 file mỗi tin nhắn.",
+        });
+      }
+
+      return res.status(error.statusCode || 400).json({
+        success: false,
+        message: error.message || "Không thể xử lý file đính kèm.",
+      });
+    }
+
+    const files = req.files || [];
+    const totalSize = files.reduce((sum, file) => sum + file.size, 0);
+
+    if (totalSize > MAX_CHAT_TOTAL_SIZE) {
+      return res.status(413).json({
+        success: false,
+        message: "Tổng dung lượng file không được vượt quá 20 MB.",
+      });
+    }
+
+    return next();
+  });
+};

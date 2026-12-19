@@ -1,8 +1,8 @@
-
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import AuthProvider from "./context/AuthProvider";
+import ChatProvider from "./context/ChatProvider";
 
 import CategoriesPage from "./pages/CategoriesPage";
 import TagsPage from "./pages/TagsPage";
@@ -14,6 +14,8 @@ import CoursesPage from "./pages/CoursesPage";
 import LoginPage from "./pages/LoginPage";
 import ProfilePage from "./pages/ProfilePage";
 import RegisterPage from "./pages/RegisterPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import DashboardPage from "./pages/DashboardPage";
 import HomePage from "./pages/HomePage";
 import DiscoveryPage from "./pages/DiscoveryPage";
@@ -40,6 +42,8 @@ export function AppRoutes() {
         {/* Đăng nhập, đăng ký */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/verify-email" element={<VerifyEmailPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
         {/* Khám phá và xem chi tiết khóa học */}
         <Route path="/courses" element={<DiscoveryPage />} />
@@ -69,7 +73,7 @@ export function AppRoutes() {
           <Route path="/learn/:courseId" element={<LearnCoursePage />} />
         </Route>
 
-        {/* Admin: quản lý và xem nội dung, không tạo/chỉnh sửa khóa học */}
+        {/* Admin: quản lý và xem nội dung */}
         <Route element={<ProtectedRoute roles={["admin"]} />}>
           <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/enrollments" element={<EnrollmentsPage />} />
@@ -81,7 +85,7 @@ export function AppRoutes() {
           <Route path="/students" element={<StudentsPage />} />
         </Route>
 
-        {/* Instructor: tạo, chỉnh sửa và quản lý khóa học của mình */}
+        {/* Instructor: quản lý khóa học và học viên */}
         <Route element={<ProtectedRoute roles={["instructor"]} />}>
           <Route path="/my-courses" element={<CoursesPage mine />} />
           <Route path="/courses/new" element={<CourseFormPage />} />
@@ -100,7 +104,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppRoutes />
+        <ChatProvider>
+          <AppRoutes />
+        </ChatProvider>
       </AuthProvider>
     </BrowserRouter>
   );

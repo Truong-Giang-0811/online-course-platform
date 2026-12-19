@@ -26,6 +26,36 @@ export const authApi = {
 
   me: () =>
     body(api.get("/auth/me")),
+
+  google: (payload) =>
+    body(api.post("/auth/google", payload)),
+
+  verifyEmail: (payload) =>
+    body(api.post("/auth/verify-email", payload)),
+
+  resendVerification: (email) =>
+    body(api.post("/auth/resend-verification", { email })),
+
+  forgotPassword: (payload) =>
+    body(api.post("/auth/forgot-password", payload)),
+
+  verifyResetCode: (payload) =>
+    body(api.post("/auth/forgot-password/verify", payload)),
+
+  resetPassword: (payload) =>
+    body(api.post("/auth/reset-password", payload)),
+
+  verifyTwoFactor: (payload) =>
+    body(api.post("/auth/2fa/verify", payload)),
+
+  setupTwoFactor: () =>
+    body(api.post("/auth/2fa/setup")),
+
+  enableTwoFactor: (code) =>
+    body(api.post("/auth/2fa/enable", { code })),
+
+  disableTwoFactor: (code) =>
+    body(api.post("/auth/2fa/disable", { code })),
 };
 
 // ============================================================
@@ -509,11 +539,57 @@ export const dashboardApi = {
 // CHAT - INSTRUCTOR & STUDENT
 export const chatApi = {
   contacts: (params) => body(api.get("/chat/contacts", { params })),
+
   conversations: (params) => body(api.get("/chat/conversations", { params })),
+
   createConversation: (targetUserId) => body(api.post("/chat/conversations", { targetUserId })),
+
   getConversation: (id) => body(api.get(`/chat/conversations/${id}`)),
+
   messages: (id, params) => body(api.get(`/chat/conversations/${id}/messages`, { params })),
-  sendMessage: (id, content) => body(api.post(`/chat/conversations/${id}/messages`, { content })),
+
+  // Gửi tin nhắn văn bản hoặc file đính kèm.
+  sendMessage: (id, content = "", files = [], onUploadProgress) => {
+    if (!files.length) {
+      return body(api.post(`/chat/conversations/${id}/messages`, { content }));
+    }
+
+    const formData = new FormData();
+
+    formData.append("content", content);
+
+    files.forEach((file) => {
+      formData.append("files", file);
+    });
+
+    return body(api.post(`/chat/conversations/${id}/messages`, formData, {
+      headers: { "Content-Type": undefined },
+      onUploadProgress,
+      timeout: 180000,
+    }));
+  },
+
+  // Xem hình ảnh đính kèm.
+  getAttachment: (conversationId, messageId, attachmentId, signal) =>
+    body(api.get(`/chat/conversations/${conversationId}/messages/${messageId}/attachments/${attachmentId}`, {
+      responseType: "blob",
+      timeout: 60000,
+      signal,
+    })),
+
+  // Tải file đính kèm.
+  downloadAttachment: (conversationId, messageId, attachmentId, signal) =>
+    body(api.get(`/chat/conversations/${conversationId}/messages/${messageId}/attachments/${attachmentId}`, {
+      params: { download: 1 },
+      responseType: "blob",
+      timeout: 60000,
+      signal,
+    })),
+
+  recallMessage: (conversationId, messageId) =>
+    body(api.patch(`/chat/conversations/${conversationId}/messages/${messageId}/recall`)),
+
   markAsRead: (id, throughMessageId) => body(api.patch(`/chat/conversations/${id}/read`, { throughMessageId })),
+
   unreadCount: () => body(api.get("/chat/unread-count")),
 };

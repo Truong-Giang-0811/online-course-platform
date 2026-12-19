@@ -1,7 +1,7 @@
 
 import express from "express";
 import dotenv from "dotenv";
-
+import helmet from "helmet";
 import connectDB from "./libs/db.js";
 
 import authRoutes from "./routes/auth.routes.js";
@@ -17,6 +17,12 @@ import enrollmentRoutes from "./routes/enrollment.routes.js";
 import cartWishlistRoutes from "./routes/cart-wishlist.routes.js";
 import orderRoutes from "./routes/order.routes.js";
 import paymentRoutes from "./routes/payment.routes.js";
+import {
+  apiLimiter,
+  errorHandler,
+  rejectMongoOperators,
+  securityLogger,
+} from "./middlewares/security.middleware.js";
 import { startCourseModerationWorker } from "./services/course-moderation.service.js";
 import learningProgressRoutes from "./routes/learning-progress.routes.js";
 import dashboardRoutes from "./routes/dashboard.routes.js";
@@ -29,6 +35,10 @@ dotenv.config();
 const app = express();
 const PORT = process.env.PORT || 5001;
 
+// App chạy sau Cloudflare Tunnel: tin 1 proxy để req.ip là IP thật của người dùng (cần cho rate limit, log).
+app.set("trust proxy", 1);
+app.disable("x-powered-by");
+
 const httpServer = createServer(app);
 
 initChatSocket(httpServer);
@@ -37,8 +47,13 @@ initChatSocket(httpServer);
 // MIDDLEWARES
 // ============================================================
 
+app.use(helmet());
+app.use(securityLogger);
+app.use("/api", apiLimiter);
+
 app.use(express.json({ limit: "1mb" }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: "1mb" }));
+app.use(rejectMongoOperators);
 
 // ============================================================
 // HEALTH CHECK
@@ -106,14 +121,16 @@ app.use((req, res) => {
   });
 });
 
+app.use(errorHandler);
 
 const startServer = async () => {
   try {
     await connectDB();
     await startCourseModerationWorker();
 
-    httpServer.listen(PORT, () => {
-      console.log(`Server is running at http://localhost:${PORT}`);
+    // Chỉ nhận kết nối trong máy: mọi request phải đi qua Cloudflare Tunnel, không ai gọi thẳng được để giả X-Forwarded-For.
+    httpServer.listen(PORT, "127.0.0.1", () => {
+      console.log(`Server is running at http://127.0.0.1:${PORT}`);
       console.log("Socket.IO Chat Server is ready.");
     });
   } catch (error) {

@@ -797,3 +797,64 @@
     animation: none !important;
   }
 }
+
+/* ---------- CAPTCHA, GOOGLE, OTP ---------- */
+
+.cgn-auth-captcha {
+  display: flex;
+  justify-content: center;
+  min-height: 65px;
+}
+
+.cgn-auth-google {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  margin-bottom: 16px;
+}
+
+.cgn-auth-otp-input {
+  letter-spacing: 8px;
+  font-size: 20px !important;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cgn-auth-link-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.cgn-auth-link-row a,
+.cgn-auth-page .cgn-auth-link-button {
+  color: #0a8f5f;
+  font-weight: 700;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.cgn-auth-page .cgn-auth-link-button:disabled {
+  color: #9caba0;
+  cursor: default;
+}
+
+.cgn-auth-success {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e8f8ef;
+  color: #0a7a52;
+  font-size: 13px;
+}
+
+.cgn-auth-hint {
+  margin: 0;
+  color: #73877b;
+  font-size: 13px;
+  line-height: 1.6;
+}

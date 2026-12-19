@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   LockKeyhole,
   Mail,
   ShieldCheck,
@@ -20,6 +21,9 @@ import {
 } from "lucide-react";
 import { getErrorMessage } from "../api/client";
 import Alert from "../components/Alert";
+import GoogleLoginButton from "../components/GoogleLoginButton";
+import Turnstile from "../components/Turnstile";
+import { captchaEnabled } from "../utils/captcha";
 import { useAuth } from "../context/auth-context";
 import "./AuthPages.css";
 
@@ -27,7 +31,7 @@ const loginPhoto =
   "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1300&q=85";
 
 export default function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, loginWithGoogle, verifyTwoFactor } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -39,10 +43,30 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const [twoFactorToken, setTwoFactorToken] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
   }
+
+  const goToApp = () =>
+    navigate(
+      location.state?.from?.pathname || "/dashboard",
+      { replace: true }
+    );
+
+  // Kết quả đăng nhập: hoặc vào luôn, hoặc phải nhập mã 2FA.
+  const handleLoginResult = (result) => {
+    if (result?.twoFactorRequired) {
+      setTwoFactorToken(result.twoFactorToken);
+      setTwoFactorCode("");
+      return;
+    }
+    goToApp();
+  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -52,23 +76,81 @@ export default function LoginPage() {
       return;
     }
 
+    if (captchaEnabled && !captchaToken) {
+      setError("Vui lòng xác nhận CAPTCHA.");
+      return;
+    }
+
     setSubmitting(true);
     setError("");
 
     try {
-      await login(form.email.trim(), form.password);
-
-      navigate(
-        location.state?.from?.pathname || "/dashboard",
-        { replace: true }
+      handleLoginResult(
+        await login(form.email.trim(), form.password, captchaToken)
       );
     } catch (err) {
+      if (err?.response?.data?.code === "EMAIL_NOT_VERIFIED") {
+        navigate("/verify-email", {
+          state: { email: form.email.trim(), resend: true },
+        });
+        return;
+      }
+
       setError(
         getErrorMessage(err, "Đăng nhập thất bại.")
+      );
+      // Token CAPTCHA chỉ dùng 1 lần: tạo widget mới.
+      setCaptchaToken("");
+      setCaptchaKey((key) => key + 1);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async (credential) => {
+    setSubmitting(true);
+    setError("");
+
+    try {
+      handleLoginResult(await loginWithGoogle(credential));
+    } catch (err) {
+      setError(
+        getErrorMessage(err, "Đăng nhập Google thất bại.")
       );
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleTwoFactor = async (event) => {
+    event.preventDefault();
+
+    if (!twoFactorCode.trim()) {
+      setError("Vui lòng nhập mã xác thực.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+
+    try {
+      await verifyTwoFactor(twoFactorToken, twoFactorCode.trim());
+      goToApp();
+    } catch (err) {
+      setError(
+        getErrorMessage(err, "Mã xác thực không đúng.")
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const cancelTwoFactor = () => {
+    setTwoFactorToken("");
+    setTwoFactorCode("");
+    setError("");
+    setCaptchaToken("");
+    setCaptchaKey((key) => key + 1);
   };
 
   return (
@@ -146,6 +228,60 @@ export default function LoginPage() {
               </p>
             </div>
 
+            {twoFactorToken ? (
+            <form
+              className="cgn-auth-form"
+              onSubmit={handleTwoFactor}
+              noValidate
+            >
+              <Alert>{error}</Alert>
+
+              <p className="cgn-auth-hint">
+                Tài khoản đã bật xác thực 2 lớp. Mở ứng dụng
+                Google Authenticator và nhập mã 6 số, hoặc
+                nhập một mã dự phòng.
+              </p>
+
+              <label className="cgn-auth-field">
+                <span>Mã xác thực</span>
+
+                <div className="cgn-auth-input-wrap">
+                  <KeyRound size={19} />
+
+                  <input
+                    className="cgn-auth-otp-input"
+                    inputMode="text"
+                    autoComplete="one-time-code"
+                    placeholder="123456"
+                    maxLength={20}
+                    autoFocus
+                    value={twoFactorCode}
+                    onChange={(e) => {
+                      setTwoFactorCode(e.target.value);
+                      setError("");
+                    }}
+                  />
+                </div>
+              </label>
+
+              <button
+                type="submit"
+                className="cgn-auth-submit"
+                disabled={submitting}
+              >
+                {submitting ? "Đang xác thực..." : "Xác nhận"}
+                {!submitting && <ArrowRight size={19} />}
+              </button>
+
+              <button
+                type="button"
+                className="cgn-auth-link-button"
+                onClick={cancelTwoFactor}
+              >
+                Quay lại đăng nhập
+              </button>
+            </form>
+            ) : (
             <form
               className="cgn-auth-form"
               onSubmit={handleSubmit}
@@ -217,10 +353,21 @@ export default function LoginPage() {
                 </div>
               </label>
 
-              <div className="cgn-auth-security">
-                <ShieldCheck size={16} />
-                Thông tin đăng nhập được bảo vệ
+              <div className="cgn-auth-link-row">
+                <div className="cgn-auth-security">
+                  <ShieldCheck size={16} />
+                  Thông tin đăng nhập được bảo vệ
+                </div>
+
+                <Link to="/forgot-password">
+                  Quên mật khẩu?
+                </Link>
               </div>
+
+              <Turnstile
+                key={captchaKey}
+                onToken={setCaptchaToken}
+              />
 
               <button
                 type="submit"
@@ -236,12 +383,20 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
+            )}
 
             <div className="cgn-auth-divider">
               <span />
               <small>HOẶC</small>
               <span />
             </div>
+
+            {!twoFactorToken && (
+              <GoogleLoginButton
+                onCredential={handleGoogle}
+                onError={setError}
+              />
+            )}
 
             <div className="cgn-auth-switch">
               Chưa có tài khoản?

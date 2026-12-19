@@ -26,6 +26,7 @@ import { profileApi } from "../api/services";
 import { useAuth } from "../context/auth-context";
 import { ROLE_LABELS } from "../utils/constants";
 import Alert from "../components/Alert";
+import TwoFactorSettings from "../components/TwoFactorSettings";
 
 import "./ProfilePage.css";
 
@@ -436,8 +437,8 @@ export default function ProfilePage() {
   }
 
   const currentUser = profile.user;
-  const isInstructor =
-    currentUser.role === "instructor";
+  const isInstructor = currentUser.role === "instructor";
+  const isAdmin = currentUser.role === "admin";
 
   const roleLabel =
     ROLE_LABELS[currentUser.role] ||
@@ -449,7 +450,7 @@ export default function ProfilePage() {
     .toUpperCase();
 
   return (
-    <div className="profile-page">
+    <div className={`profile-page ${isAdmin ? "profile-admin" : "profile-learning"}`}>
       {/* HEADER */}
       <section className="profile-heading">
         <div>
@@ -505,7 +506,7 @@ export default function ProfilePage() {
               {roleLabel}
             </span>
 
-            <span className="profile-status-badge">
+            <span className={`profile-status-badge ${currentUser.status === "active" ? "active" : "inactive"}`}>
               <CheckCircle2 size={15} />
               {currentUser.status === "active"
                 ? "Đang hoạt động"
@@ -892,6 +893,8 @@ export default function ProfilePage() {
               </button>
             </form>
           </section>
+
+          <TwoFactorSettings />
 
           <section className="profile-card profile-session">
             <div className="profile-section-title">
